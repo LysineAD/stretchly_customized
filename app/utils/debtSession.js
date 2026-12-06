@@ -86,6 +86,15 @@ export default class DebtSession {
     this.postponing = false
   }
 
+  clearTimeDebt () {
+    this.debt.amount = 0
+    this.debt.replan()
+    this.work = 0
+    this.cycleWork = 0
+    this.extendedCharged = 0
+    this.recentWork = []
+  }
+
   shortIdle (extendedDuration, cycleInterval) {
     if (cycleInterval > 0 && extendedDuration > 0) {
       const earned = this.work * extendedDuration / cycleInterval

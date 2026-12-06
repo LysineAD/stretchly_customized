@@ -1,6 +1,6 @@
 # Stretchly Customized: customization inventory
 
-Updated: 2026-11-15. This file records the active feature contract for future edits and upstream updates. Source: [LysineAD/stretchly_customized](https://github.com/LysineAD/stretchly_customized), branch `trunk`. Upstream baseline: Stretchly **v1.22.1**.
+Updated: 2026-12-06. This file records the active feature contract for future edits and upstream updates. Source: [LysineAD/stretchly_customized](https://github.com/LysineAD/stretchly_customized), branch `trunk`. Upstream baseline: Stretchly **v1.22.1**.
 
 ## Current app and settings
 
@@ -25,12 +25,12 @@ Updated: 2026-11-15. This file records the active feature contract for future ed
 | Manual start | Mini can open early. Long and Extended open when due and start automatically after 20 seconds. Start can begin the shared countdown sooner. |
 | One global break shortcut | Ctrl+X dismisses the advance notice, postpones a waiting Long or Extended break, or performs the available action during a break. A separate configurable shortcut starts the next larger break early. |
 | Auto-start waits | Mini keeps its preparation and Postpone slider. Long postpones for 2, 4, 6 minutes and so on. Extended postpones for 4, 6, 8 minutes and so on. The larger-break window always starts after a 20-second wait. |
-| Strict mode and tray | Strict mode hides on-window Skip. The tray retains intentional Skip, Pause, Preferences and Quit. Settings limits postponements per Long or Extended break. |
+| Strict mode and tray | Strict mode hides on-window Skip. The tray retains intentional Skip, Pause, Reset breaks, Reset time debt, Preferences and Quit. Reset time debt stays available while paused. Settings limits postponements per Long or Extended break. |
 | Preferences | Bounded, resizable window with scrolling, settings cards, and controls for the Mini preparation delay, larger-break postponement limit and separate shortcut. |
 | Notifications | Long and Extended show a small centered notice for three seconds, one minute before the scheduled break, when enabled. Mini keeps its existing notification. |
 | Idle controls | Configured break durations determine the natural-idle thresholds. Idle that began before a break window can fulfill the scheduled break; idle that starts after the window opens, including during its auto-start wait, cannot shorten it. An absence reaching the Extended threshold resets the full session after any running break finishes and preserves unpaid debt. Once any break finishes while the computer is inactive, the next countdown waits for activity, when natural-break monitoring is enabled. The OS idle counter supplies activity detection. |
 | Statistics | Only Break time, Without delay %, Average stretch and Computer use are displayed, with Today and 7-day avg/day columns. Time totals are divided by seven; rates and stretch averages use their underlying seven-day samples. A small +N badge beside Postpone counts each press. Zero/one Postpone is normal; more, Skip or an early ending lower the one percentage. No lifetime, longest-stretch, type breakdown, current-work headline or planned-interval display. Only seven dates persist, in both main and backup files. See [STATISTICS.md](STATISTICS.md). |
-| Break debt | Postponements, skips and resets add earned debt based on configured durations and intervals. Debt is allocated to three larger breaks, with a six-minute cap per break. Only actual assigned extra rest pays it; qualifying idle can pay only the immediate share. See [STATISTICS.md](STATISTICS.md). |
+| Break debt | Postponements, skips and resets add earned debt based on configured durations and intervals. Debt is allocated to three larger breaks, with a six-minute cap per break. Only actual assigned extra rest pays it; qualifying idle can pay only the immediate share. Tray **Reset time debt** clears outstanding debt and pending work charges without changing the schedule, settings or statistics; it remains available while paused. An already displayed or running break keeps its current duration; later breaks lose the old surcharge. See [STATISTICS.md](STATISTICS.md). |
 | Other upstream options | Manual finish, clock, health mode, images, audio, idle/DND handling and advanced preferences are retained. These are upstream features; Extended adapts the relevant options to its third break type. |
 | Branding/delivery | Windows executable/product name is Stretchly Customized. Builds are delivered locally; generated binaries, profiles and check artifacts are excluded from Git. |
 

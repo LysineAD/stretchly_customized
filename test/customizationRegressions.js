@@ -16,6 +16,7 @@ const contextFor = reference => ({
   StatusMessages: class { get trayMessage () { return '' } },
   humanizeDuration: () => '',
   resetBreaks: vi.fn(),
+  resetTimeDebt: vi.fn(),
   skipCurrentBreak: vi.fn(),
   finishMicrobreak: vi.fn(),
   finishBreak: vi.fn(),
@@ -77,6 +78,7 @@ describe('customized usability regressions', () => {
     const context = contextFor(reference)
     const menu = runInNewContext(menuSource + '\ngetTrayMenuTemplate()', context)
     expect(menu.some(item => item.label === 'main.preferences')).toBe(true)
+    expect(menu.some(item => item.label === 'main.resetTimeDebt')).toBe(true)
     expect(menu.some(item => item.label === 'main.quitStretchly')).toBe(true)
     expect(menu.some(item => item.label === 'main.skipCurrentBreak')).toBe(true)
   })

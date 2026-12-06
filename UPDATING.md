@@ -40,6 +40,7 @@ Use these project scripts from the source root. Place the package path before fl
 
 ```powershell
 node scripts/check-packaged-start.mjs dist/win-unpacked
+node scripts/check-debt-reset.mjs dist/win-unpacked
 node scripts/check-idle-breaks.mjs dist/win-unpacked
 node scripts/check-break-average.mjs
 node scripts/check-preparation-statistics.mjs dist/win-unpacked

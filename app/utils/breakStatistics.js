@@ -175,6 +175,13 @@ export default class BreakStatistics {
     this.onChange()
   }
 
+  clearTimeDebt () {
+    this.advance()
+    if (this.episode) this.episode.debtPayment = 0
+    this.session.clearTimeDebt()
+    this.onChange()
+  }
+
   idleRecovery (type, elapsed, duration, assigned, fulfilled) {
     const config = this.debtSettings()
     this.session.idle(type, elapsed, duration, assigned, config.longDuration, config.extendedDuration, config.cycleInterval, fulfilled)

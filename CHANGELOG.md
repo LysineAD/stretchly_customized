@@ -6,6 +6,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased]
 
+- Add tray **Reset time debt** to clear outstanding debt and pending work charges without changing the schedule, settings or statistics. It remains available while paused; an already displayed or running break keeps its current duration, and later breaks lose the old surcharge.
+
 - Keep breaks running without mouse activity when idle monitoring is disabled, and prevent a stale activity wait from restarting a cancelled scheduler.
 
 - Keep breaks open for their full timer when idle starts after their window opens; pause the next countdown until activity and reset the session after an Extended-length absence without erasing unpaid debt.

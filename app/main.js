@@ -1598,6 +1598,16 @@ function resetBreaks () {
   updateTray()
 }
 
+function resetTimeDebt () {
+  if (!statistics) return
+  statistics.clearTimeDebt()
+  updateBreakDebtForecast()
+  statisticsFile?.schedule(() => statistics.serialize())
+  statisticsFile?.flush()
+  log.info('Stretchly: resetting time debt')
+  updateTray()
+}
+
 function calculateBackgroundColor (color) {
   let opacityMultiplier = 1
   if (settings.get('transparentMode')) {
@@ -1883,6 +1893,9 @@ function getTrayMenuTemplate () {
   }
 
   trayMenu.push({
+    label: i18next.t('main.resetTimeDebt'),
+    click: resetTimeDebt
+  }, {
     type: 'separator'
   }, {
     label: i18next.t('main.preferences'),
