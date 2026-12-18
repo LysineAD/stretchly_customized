@@ -138,9 +138,7 @@ By default, there is a 20 second Mini break every 10 minutes and a 5 minute Long
 
 <img src="longbreak.png" height="340">
 
-You'll be notified 10 seconds before a Mini break (and 30 seconds before a Long break) so that you can prepare to pause your work.
-
-<img src="notification.png" height="90">
+One small bubble appears at the top left of the primary screen 20 seconds before Mini, 1 minute before Long or 2 minutes before Extended. Click it or use **Start next break** to begin immediately. The due time passes silently. Postponed breaks return the same way.
 
 In this Customized build, Long postponements are 2, 4, 6 minutes and so on. Extended postponements are 4, 6, 8 minutes and so on. Set the maximum number per break in Settings. Mini postponement uses its existing preparation delay. Strict mode continues to hide on-window Skip and the tray retains its intentional Skip action.
 
@@ -170,7 +168,7 @@ Type `stretchly help` to get a list of all commands and options available as wel
 
 This fork includes Extended breaks and is based on Stretchly 1.22.1. Preferences offers Window, Full screen, or **Compact**. Compact uses a fixed **860 × 720 logical-pixel** window centered on each selected monitor, with the original advice typography. Smaller work areas clamp that size. **Allow clicks through break windows** applies to all three display choices; visible controls and links remain clickable.
 
-Long and Extended breaks show a small notice one minute ahead when notifications are enabled. The break window opens when due and automatically starts after 20 seconds. Use Start to begin sooner or Ctrl+X to dismiss the notice or postpone the waiting break. Start and Postpone use matching outlined controls. Set a separate **Start next Long or Extended break** shortcut to take the next larger break early. Mini preparation still uses its own setting.
+The existing shortcut for starting a larger break now starts whichever break is next, even before its bubble appears. The tray still lets you choose a specific type.
 
 Enable **Monitor system idle time** to credit qualifying AFK that begins before a break window opens. Idle that starts after a window opens does not shorten its break or added debt time. If that idle reaches the Extended threshold, the full session resets after the current break finishes; unpaid debt remains. When natural-break monitoring is enabled, the next interval waits for user activity after a break ends while the computer is inactive. With monitoring disabled, it continues automatically.
 
@@ -220,8 +218,6 @@ Here are the preferences editable via the app. If values in the app does not sui
 - `microbreakInterval` - interval of Mini break (ms)
 - `breakDuration` - duration of Long break (ms)
 - `breakInterval` - interval of Long break (Mini breaks)
-- `breakNotification` - show notification before Mini break
-- `microbreakNotification` - show notification before Long break
 - `microbreak` - enable Mini breaks
 - `break` - enable Long breaks
 - `microbreakStrictMode` - enable strict mode for Mini breaks
@@ -285,9 +281,6 @@ Supported image formats: PNG, JPEG, WebP, GIF. Only images from the local `image
 
 Stretchly sanitizes all HTML to keep break windows secure by removing any unsupported tags or unsafe content.
 
-#### Editing break notification interval [![Contributor Preferences](https://img.shields.io/badge/Contributor_Preferences-✔-success)](#contributor-preferences)
-In the preferences file, change `breakNotificationInterval: 30000,` to whatever value you want. 30000 is 30 seconds. Same goes for Mini breaks.
-
 #### Editing sunrise time to pause breaks until morning
 In the preferences file you can set the `morningHour` setting to pause until that hour today or the next day
 Otherwise, you can set `morningHour: "sunrise"` and set `posLatitude`, `posLongitude` in
@@ -298,7 +291,7 @@ E.g. if you live in Boston you would set:
 `posLongitude: 71`
 
 #### Editing postpone functionality [![Contributor Preferences](https://img.shields.io/badge/Contributor_Preferences-✔-success)](#contributor-preferences)
-Use Schedule to enable postponement. Use Settings to set a count limit for Long and Extended breaks. Their delays increase by two minutes per press and the break window auto-starts after 20 seconds on return. The Mini preparation slider still controls the Mini postponement delay.
+Use Schedule to enable postponement. Use Settings to set a count limit for Long and Extended breaks. Their delays increase by two minutes per press and a bubble offers the postponed break. The Mini preparation slider still controls the Mini postponement delay.
 
 #### New version notification [![Contributor Preferences](https://img.shields.io/badge/Contributor_Preferences-✔-success)](#contributor-preferences)
 In the preferences file, set `notifyNewVersion: false,` to disable new version notification.

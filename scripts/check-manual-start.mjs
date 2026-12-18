@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
-import { spawn, execFile } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve, join } from 'node:path'
 import { createServer } from 'node:net'
-import { promisify } from 'node:util'
+import { pressShortcut } from './press-shortcut.mjs'
 
 const folder = resolve(process.argv[2] || 'dist/win-unpacked')
 const postponeCheck = process.argv.includes('--postpone')
@@ -13,7 +13,6 @@ const readinessCheck = process.argv.includes('--readiness')
 const output = resolve(postponeCheck ? '.scratch/postpone-check' : readinessCheck ? '.scratch/readiness-check' : strictQuitCheck ? '.scratch/strict-quit-check' : autoStartCheck ? '.scratch/auto-start-check' : '.scratch/manual-start-check')
 const executable = join(folder, 'Stretchly Customized.exe')
 const sleep = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds))
-const run = promisify(execFile)
 const reports = []
 const reservePort = async () => {
   const server = createServer()
@@ -23,10 +22,6 @@ const reservePort = async () => {
   return port
 }
 
-const pressShortcut = async () => {
-  const command = 'Add-Type -TypeDefinition \'using System; using System.Runtime.InteropServices; public static class BreakShortcutProbe { [DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra); }\'; try { [BreakShortcutProbe]::keybd_event(0x11,0,0,[UIntPtr]::Zero); [BreakShortcutProbe]::keybd_event(0x12,0,0,[UIntPtr]::Zero); [BreakShortcutProbe]::keybd_event(0x87,0,0,[UIntPtr]::Zero); Start-Sleep -Milliseconds 80 } finally { [BreakShortcutProbe]::keybd_event(0x87,0,2,[UIntPtr]::Zero); [BreakShortcutProbe]::keybd_event(0x12,0,2,[UIntPtr]::Zero); [BreakShortcutProbe]::keybd_event(0x11,0,2,[UIntPtr]::Zero) }'
-  await run('powershell.exe', ['-NoProfile', '-EncodedCommand', Buffer.from(command, 'utf16le').toString('base64')], { windowsHide: true })
-}
 const connect = async target => {
   const socket = new globalThis.WebSocket(target.webSocketDebuggerUrl)
   await new Promise((resolve, reject) => { socket.addEventListener('open', resolve); socket.addEventListener('error', reject) })

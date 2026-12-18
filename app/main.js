@@ -409,10 +409,13 @@ async function initialize (isAppStart = true) {
   if (!breakPlanner) {
     breakPlanner = new BreaksPlanner(settings)
     breakPlanner.on('scheduleChanged', updateBreakDebtForecast)
-    breakPlanner.on('startMicrobreakNotification', advance => { startMicrobreakNotification(advance) })
-    breakPlanner.on('startBreakNotification', advance => { startBreakNotification(advance) })
-    breakPlanner.on('startExtendedBreakNotification', advance => { startExtendedBreakNotification(advance) })
-    breakPlanner.on('startMicrobreak', () => { startMicrobreak() })
+    breakPlanner.on('pendingBreak', showBreakNotice)
+    breakPlanner.on('closeNotice', closeBreakNotice)
+    breakPlanner.on('launchBreak', due => {
+      closeBreakNotice()
+      statistics.chargeLateStart(due)
+    })
+    breakPlanner.on('startMicrobreak', startMicrobreak)
     breakPlanner.on('finishMicrobreak', (shouldPlaySound, shouldPlanNext) => {
       if (settings.get('miniBreakManualFinish')) {
         enterMiniBreakManualContinuation(shouldPlaySound)
@@ -421,8 +424,8 @@ async function initialize (isAppStart = true) {
       decreaseDanger(1)
       finishMicrobreak(shouldPlaySound, shouldPlanNext)
     })
-    breakPlanner.on('startBreak', () => { startBreak() })
-    breakPlanner.on('startExtendedBreak', () => { startExtendedBreak() })
+    breakPlanner.on('startBreak', immediate => startBreak('long', immediate))
+    breakPlanner.on('startExtendedBreak', immediate => startBreak('extended', immediate))
     breakPlanner.on('finishBreak', (shouldPlaySound, shouldPlanNext) => {
       if (settings.get('longBreakManualFinish')) {
         enterLongBreakManualContinuation(shouldPlaySound)
@@ -572,7 +575,7 @@ async function initialize (isAppStart = true) {
     functions: { pauseBreaks, resumeBreaks, skipToBreak, skipToMicrobreak, skipToExtendedBreak, resetBreaks }
   })
   if (!sameShortcut(settings.get('startLargerBreakShortcut'), settings.get('endBreakShortcut'))) {
-    largerBreakShortcut.configure(settings.get('startLargerBreakShortcut'), startLargerBreakEarly)
+    largerBreakShortcut.configure(settings.get('startLargerBreakShortcut'), startNextBreak)
   }
 
   updateTray()
@@ -846,78 +849,62 @@ function checkVersion () {
   }
 }
 
-function startMicrobreakNotification (advance = true) {
-  showNotification(i18next.t('main.microbreakIn', { seconds: settings.get('microbreakNotificationInterval') / 1000 }))
-  log.info('Stretchly: showing Mini break notification')
-  if (advance) breakPlanner.nextBreakAfterNotification()
-  updateTray()
-}
-
 function closeBreakNotice () {
-  if (breakNotice && !breakNotice.isDestroyed()) breakNotice.close()
+  const notice = breakNotice
+  breakNotice = null
+  if (notice && !notice.isDestroyed()) notice.close()
 }
 
 function showBreakNotice (type) {
   closeBreakNotice()
-  if (breakPlanner.naturalBreaksManager.idleTime >= 20000) return
-  const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
-  const { x, y, width, height } = display.workArea
-  const size = { width: Math.min(220, width), height: Math.min(44, height) }
+  const { x, y } = screen.getPrimaryDisplay().workArea
   const notice = new BrowserWindow({
-    ...size,
-    x: x + Math.floor((width - size.width) / 2),
-    y: y + Math.floor((height - size.height) / 2),
+    width: 54,
+    height: 46,
+    x: x + 12,
+    y: y + 12,
     show: false,
     frame: false,
+    transparent: true,
     focusable: false,
     resizable: false,
     alwaysOnTop: true,
     skipTaskbar: true,
-    webPreferences: { sandbox: true }
+    webPreferences: { sandbox: true, preload: join(__dirname, 'pending-preload.cjs') }
   })
   breakNotice = notice
-  notice.setIgnoreMouseEvents(true)
   notice.once('closed', () => {
     if (breakNotice === notice) breakNotice = null
-    if (!microbreakWins && !breakWins && !extendedBreakWins) breakActionShortcut.clear()
   })
   notice.once('ready-to-show', () => {
-    if (notice.isDestroyed()) return
-    if (microbreakWins || breakWins || extendedBreakWins) {
-      notice.close()
-      return
-    }
-    const shortcut = settings.get('endBreakShortcut')
-    if (shortcut && endBreakShortcutSupported && !microbreakWins) breakActionShortcut.configure(shortcut, closeBreakNotice)
-    notice.showInactive()
-    setTimeout(() => {
-      if (!notice.isDestroyed()) notice.close()
-    }, 3000)
+    if (breakNotice === notice) notice.showInactive()
   })
-  const label = i18next.t(type === 'extended' ? 'main.extendedBreakIn' : 'main.breakIn', { seconds: 60 })
-  const escaped = label.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
-  const html = `<!doctype html><meta charset="utf-8"><style>body{margin:0;display:grid;place-items:center;height:100vh;background:#202525;color:white;font:14px system-ui}</style><p>${escaped}</p>`
+  notice.webContents.ipc.on('start-pending-break', () => {
+    if (breakNotice === notice) startNextBreak()
+  })
+  const [label, color, bars] = {
+    microbreak: ['Mini', '#76e6cc', 1],
+    break: ['Long', '#89caff', 2],
+    extendedBreak: ['Extended', '#ffc877', 3]
+  }[type]
+  const html = `<!doctype html><meta charset="utf-8"><title>${label} break</title>
+    <style>
+      body{margin:0}
+      button{cursor:pointer;width:100%;display:grid;place-content:center;justify-items:center;gap:4px;height:46px;
+        background:#16232e;border:2px solid ${color};border-radius:16px;
+        color:white;text-decoration:none;font:600 11px system-ui}
+      button:hover{background:#30465a}
+      span{display:flex;gap:3px}i{width:8px;height:5px;border-radius:3px;background:${color}}
+    </style>
+    <button title="Start ${label} break">
+      <span>${'<i></i>'.repeat(bars)}</span>${label === 'Extended' ? 'Ext' : label}</button>`
   notice.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html)).catch(error => {
     if (!notice.isDestroyed()) log.warn('Stretchly: break notice could not be shown', error.message)
   })
 }
 
-function startBreakNotification () {
-  showBreakNotice('long')
-}
-
-function startExtendedBreakNotification () {
-  showBreakNotice('extended')
-}
-
-function startLargerBreakEarly () {
-  closeBreakNotice()
-  const waiting = breakStartController.session
-  if (waiting && waiting.type !== 'mini') {
-    breakStartController.start(waiting.type)
-    return
-  }
-  breakPlanner.startLargerBreak()
+function startNextBreak () {
+  if (!microbreakWins && !breakWins && !extendedBreakWins) breakPlanner.startNextBreak()
 }
 
 function getBlurredBackgroundWindowOptions () {
@@ -936,7 +923,7 @@ function getBlurredBackgroundWindowOptions () {
   }
 }
 
-function startMicrobreak () {
+function startMicrobreak (immediate = false) {
   // don't start another break if break running
   if (microbreakWins) {
     log.warn('Stretchly: Mini break already running, not starting Mini break')
@@ -944,7 +931,7 @@ function startMicrobreak () {
   }
 
   if (settings.get('manualBreakStart') && (breakWins || extendedBreakWins)) return
-  const manualStart = settings.get('manualBreakStart') || breakPlanner.postponedReminder
+  const manualStart = immediate || settings.get('manualBreakStart') || breakPlanner.postponedReminder
   const breakDuration = settings.get('microbreakDuration')
   const strictMode = settings.get('microbreakStrictMode')
   const postponableDurationPercent = settings.get('microbreakPostponableDurationPercent')
@@ -1077,7 +1064,10 @@ function startMicrobreak () {
           microbreakWinLocal.setKiosk(fullscreen)
         }
       }
-      if (localDisplayId === emitOnId && manualStart) breakStartController.arm()
+      if (localDisplayId === emitOnId && manualStart) {
+        if (immediate) breakStartController.start()
+        else breakStartController.arm()
+      }
       if (localDisplayId === emitOnId && !manualStart) {
         statistics.start('mini', breakDuration)
         breakPlanner.emit('microbreakStarted', true)
@@ -1132,7 +1122,7 @@ function updateBreakDebtForecast () {
   return Math.round(statistics.debt.shares(breakPlanner.largerBreaks(3).map(entry => entry.duration))[0] || 0)
 }
 
-function startBreak (type = 'long') {
+function startBreak (type = 'long', immediate = false) {
   const isExtended = type === 'extended'
   const breakLabel = isExtended ? 'Extended' : 'Long'
   const activeBreakWins = isExtended ? extendedBreakWins : breakWins
@@ -1297,7 +1287,10 @@ function startBreak (type = 'long') {
           breakWinLocal.setKiosk(fullscreen)
         }
       }
-      if (localDisplayId === emitOnId) breakStartController.arm()
+      if (localDisplayId === emitOnId) {
+        if (immediate) breakStartController.start()
+        else breakStartController.arm()
+      }
 
       if (!fullscreen && !settings.get('compactBreaks') && process.platform !== 'darwin') {
         setTimeout(() => {
@@ -1340,10 +1333,6 @@ function startBreak (type = 'long') {
       app.dock.hide()
     }
   }
-}
-
-function startExtendedBreak () {
-  startBreak('extended')
 }
 
 function breakComplete (shouldPlaySound, windows, breakType) {
@@ -2028,7 +2017,7 @@ ipcMain.handle('save-break-shortcut', (event, value) => {
 
 ipcMain.handle('save-larger-break-shortcut', (event, value) => {
   if (typeof value !== 'string' || sameShortcut(value, settings.get('endBreakShortcut')) ||
-      !largerBreakShortcut.configure(value, startLargerBreakEarly)) return false
+      !largerBreakShortcut.configure(value, startNextBreak)) return false
   settings.set('startLargerBreakShortcut', value.trim())
   return true
 })

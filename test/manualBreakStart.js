@@ -182,19 +182,18 @@ describe('manual break start', () => {
     planner.clear()
   })
 
-  it.each([false, true])('keeps pre-break notifications independent when enabled=%s', notification => {
+  it.each([false, true])('always offers the bubble when legacy notifications enabled=%s', notification => {
     const values = { ...defaultSettings, manualBreakStart: true, microbreakNotification: notification }
     const planner = new BreaksPlanner({ get: key => values[key] })
     const notify = vi.fn()
     const due = vi.fn()
-    planner.on('startMicrobreakNotification', notify)
+    planner.on('pendingBreak', notify)
     planner.on('startMicrobreak', due)
     planner.nextBreak()
-    vi.advanceTimersByTime(values.microbreakInterval - values.miniBreakAutoStartDelay)
-    expect(due).toHaveBeenCalledOnce()
-    vi.advanceTimersByTime(values.miniBreakAutoStartDelay)
-    if (notification) expect(notify).toHaveBeenCalledWith(false)
-    else expect(notify).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(values.microbreakInterval + 60000)
+    expect(notify).toHaveBeenCalledExactlyOnceWith('microbreak')
+    expect(due).not.toHaveBeenCalled()
+    planner.startNextBreak()
     expect(due).toHaveBeenCalledOnce()
     planner.clear()
   })

@@ -2,6 +2,7 @@ import { formatTimeIn } from './utils.js'
 
 class StatusMessages {
   constructor ({ breakPlanner, settings, i18next, humanizeDuration }) {
+    this.pending = breakPlanner.scheduler.pending
     this.reference = breakPlanner.scheduler.reference
     this.idleTime = breakPlanner.naturalBreaksManager?.isSchedulerCleared
     this.doNotDisturb = breakPlanner.dndManager.isOnDnd
@@ -47,6 +48,11 @@ class StatusMessages {
 
     if (this.idleTime) {
       return this.i18next.t('statusMessages.paused') + ' - ' + this.i18next.t('statusMessages.idleTime')
+    }
+
+    if (this.pending && this.timeToNextBreak === 0) {
+      const type = { startMicrobreak: 'Mini', startBreak: 'Long', startExtendedBreak: 'Extended' }[this.reference]
+      return type + ' break pending'
     }
 
     const breakInterval = this.settings.get('breakInterval') + 1

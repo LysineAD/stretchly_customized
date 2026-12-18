@@ -41,32 +41,26 @@ Use these project scripts from the source root. Place the package path before fl
 ```powershell
 node scripts/check-packaged-start.mjs dist/win-unpacked
 node scripts/check-debt-reset.mjs dist/win-unpacked
-node scripts/check-idle-breaks.mjs dist/win-unpacked
-node scripts/check-break-average.mjs
-node scripts/check-preparation-statistics.mjs dist/win-unpacked
-node scripts/check-manual-start.mjs dist/win-unpacked
-node scripts/check-manual-start.mjs dist/win-unpacked --readiness
-node scripts/check-manual-start.mjs dist/win-unpacked --auto-start
-node scripts/check-manual-start.mjs dist/win-unpacked --strict-quit
+node scripts/check-pending.mjs dist/win-unpacked Mini --shortcut
+foreach ($kind in "Mini","Long","Extended") { node scripts/check-pending.mjs dist/win-unpacked $kind }
 .\node_modules\.bin\electron.cmd scripts/check-break-display.mjs dist/win-unpacked/resources/app.asar
 .\node_modules\.bin\electron.cmd scripts/check-break-display.mjs dist/win-unpacked/resources/app.asar --manual-start
 .\node_modules\.bin\electron.cmd scripts/check-compact-content.mjs dist/win-unpacked/resources/app.asar
 ```
 
-These use isolated profiles under `.scratch`; they do not overwrite the user's settings. `check-break-average.mjs` exercises debt charges, actual payments, the six-minute cap and restart persistence over 200 seeded 30-day runs. Manual-start checks expect two connected monitors and show real break windows. Keep interactive checks quick: act on a window immediately and close it when the check finishes. The shortcut test sends **Ctrl+Alt+F24** to the isolated app. The readiness check records native paint and renderer-loaded events and rejects any window shown before both, for all three break types. The strict-Quit check uses a local main-process inspector to invoke the same Electron Quit action during each strict break and requires a clean exit. The display checks inspect Windows native mouse transparency and control routing; `--native-input` additionally moves/clicks the real pointer and should only be used when needed. Screenshots and JSON reports are retained under `.scratch`.
+These use isolated profiles under `.scratch`; they do not overwrite the user's settings. `check-break-average.mjs` exercises debt charges, actual payments, the six-minute cap and restart persistence over 200 seeded 30-day runs. The shortcut check sends Ctrl+Alt+F24 to the isolated profile. The pending checks use short intervals, wait past due and click each bubble. The display checks inspect Windows native mouse transparency and control routing; `--native-input` additionally moves/clicks the real pointer and should only be used when needed. Screenshots and JSON reports are retained under `.scratch`.
 
 Completion checks:
 
 - Fixed Compact bounds on both monitors before/after Start; original advice fonts retained, long advice scrolls, and every statistics row and control remains visible with clock on/off.
-- Button/native shared shortcut start all selected monitors together. First preparation auto-start lands at the original deadline; every postponed return re-arms its own auto-start wait (unless set to zero).
-- Waiting leaves progress full; after Start the full duration runs; the same shortcut then postpones whenever enabled; strict mode continues to hide on-window Skip.
+- Check the bubble stays visible through the deadline without opening a break. Click or use Start next break once. Confirm the countdown starts across selected displays and Postpone returns to a bubble.
 - Existing Window/Full screen, click-through controls and notification behavior pass.
 - Strict mode hides on-window Skip but tray Skip/Pause/Preferences/Quit stay available.
 - The existing idle toggle enables/disables both thresholds. Check first/second-half Long-cycle recovery, retaining an upcoming Extended after repeated short idle, escalation to full reset, recovery after a running break, disabling monitoring, notification timing and intentional tray Pause.
-- Verify the +N badge beside Postpone, recurring auto-start for every break type, and the four-row Today/7-day avg/day table. Zero/one Postpone is without delay; more, Skip and early endings lower the rate. Confirm time totals divide by seven, seven-date retention in main and backup, legacy migration, midnight boundaries and timer/idle time without overlap.
+- Verify the +N badge beside Postpone, manual launch for all three types, and the four-row Today/7-day avg/day table. Zero/one Postpone is without delay; more, Skip and early endings lower the rate. Confirm time totals divide by seven, seven-date retention in main and backup, legacy migration, midnight boundaries and timer/idle time without overlap.
 - All Preferences controls save, and the last Schedule control is reachable by scrolling.
 
-Run `node scripts/check-manual-start.mjs dist/win-unpacked --postpone` for three repeated button/shortcut postponements per break type. See `CUSTOM_CODE_AUDIT.md` for the custom-only audit scope and findings.
+Older scripts expecting automatic windows describe the previous workflow. See `CUSTOM_CODE_AUDIT.md` for the custom-only audit scope and findings.
 
 ## 3. Commit, publish source and replace the local app
 

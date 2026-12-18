@@ -78,7 +78,11 @@ describe('AFK that outlasts a running Long break (Mini breaks enabled)', () => {
   // The Long break is due 40m10s after startup (20s Mini break + 10s preparation lead).
   // Start the absence 10 seconds after the break begins.
   const leaveDuringLongBreak = () => {
-    vi.advanceTimersByTime(40 * minute + 20000)
+    vi.advanceTimersByTime(20 * minute - 10000)
+    planner.startNextBreak()
+    vi.advanceTimersByTime(20 * minute + 20000)
+    planner.startNextBreak()
+    vi.advanceTimersByTime(10000)
     idle.started = Date.now()
   }
 
@@ -120,10 +124,13 @@ describe('AFK that outlasts a running Long break (Mini breaks enabled)', () => {
     vi.advanceTimersByTime(18 * minute)
     idle.started = Date.now()
     vi.advanceTimersByTime(3 * minute)
+    const due = planner.breakDueAt
     const longBreakNumberBefore = planner.longBreakNumber
     comeBack()
-    expect(finished).toHaveBeenCalledOnce()
-    expect(finished.mock.calls[0][0].fulfilled).toBeFalsy()
+    expect(managerReturns).toHaveBeenCalledOnce()
+    expect(planner.scheduler.pending).toBe(true)
+    expect(planner.breakDueAt).toBe(due)
+    expect(planner._scheduledBreakType).toBe('microbreak')
     expect(planner.longBreakNumber).toBe(longBreakNumberBefore)
   })
 

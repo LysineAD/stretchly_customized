@@ -86,6 +86,21 @@ export default class BreakStatistics {
     }
   }
 
+  chargeLateStart (due) {
+    const now = this.now()
+    // Larger postponements already charge active work through recordWork.
+    if (now <= due || this.session.postponing || this.mode !== 'work') return
+    this.advance(now)
+    const from = Math.max(due, this.debtClearedAt ?? 0)
+    const elapsed = this.workSpans.reduce((total, span) =>
+      total + Math.max(0, span.to - Math.max(span.from, from)), 0)
+    const late = Math.min(elapsed, this.session.work)
+    this.session.work -= late
+    this.session.cycleWork = Math.max(0, this.session.cycleWork - late)
+    this.debt.addPostponedWork(late, this.debtRate())
+    this.onChange()
+  }
+
   offer ({ type, baseDuration }) {
     this.advance()
     if (type !== 'mini') this.session.returned()
@@ -178,6 +193,7 @@ export default class BreakStatistics {
   clearTimeDebt () {
     this.advance()
     if (this.episode) this.episode.debtPayment = 0
+    this.debtClearedAt = this.lastAt
     this.session.clearTimeDebt()
     this.onChange()
   }
@@ -229,8 +245,9 @@ export default class BreakStatistics {
   }
 
   observeIdle (idleMs, threshold, at = this.now()) {
-    this.advance(at)
     if (this.mode === 'paused') return
+    if (this.idleQualified ? idleMs >= Math.min(20000, threshold) : idleMs < threshold) return
+    this.advance(at)
     if (idleMs >= threshold && !this.idleQualified) {
       const idleStart = Math.max(this.startedAt, at - idleMs)
       this.session.correctIdle(idleStart, at)

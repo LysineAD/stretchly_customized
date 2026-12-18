@@ -6,7 +6,7 @@ import AppExclusionsManager from './utils/appExclusionsManager.js'
 import log from 'electron-log/main.js'
 
 const minute = 60000
-const noticeLead = minute
+const noticeLead = { microbreak: 20000, break: minute, extendedBreak: 2 * minute }
 const larger = type => type === 'break' || type === 'extendedBreak'
 
 class BreaksPlanner extends EventEmitter {
@@ -17,7 +17,6 @@ class BreaksPlanner extends EventEmitter {
     this.longBreakNumber = 0
     this.postponesNumber = 0
     this.scheduler = null
-    this.notificationScheduler = null
     this.breakDueAt = null
     this.reminderLead = 0
     this.postponedReminder = false
@@ -35,8 +34,6 @@ class BreaksPlanner extends EventEmitter {
 
     this.on('microbreakStarted', (shouldPlaySound) => {
       this.breakWindowOpenedAt ??= Date.now()
-      this.notificationScheduler?.cancel()
-      this.notificationScheduler = null
       const interval = this.settings.get('microbreakDuration')
       this.scheduler = new Scheduler(() => this.emit('finishMicrobreak', shouldPlaySound, true), interval, 'finishMicrobreak')
       this.scheduler.plan()
@@ -44,16 +41,12 @@ class BreaksPlanner extends EventEmitter {
 
     this.on('breakStarted', (shouldPlaySound, duration = this.settings.get('breakDuration')) => {
       this.breakWindowOpenedAt ??= Date.now()
-      this.notificationScheduler?.cancel()
-      this.notificationScheduler = null
       this.scheduler = new Scheduler(() => this.emit('finishBreak', shouldPlaySound, true), duration, 'finishBreak')
       this.scheduler.plan()
     })
 
     this.on('extendedBreakStarted', (shouldPlaySound, duration = this.settings.get('extendedBreakDuration')) => {
       this.breakWindowOpenedAt ??= Date.now()
-      this.notificationScheduler?.cancel()
-      this.notificationScheduler = null
       this.scheduler = new Scheduler(() => this.emit('finishExtendedBreak', shouldPlaySound, true), duration, 'finishExtendedBreak')
       this.scheduler.plan()
     })
@@ -187,7 +180,6 @@ class BreaksPlanner extends EventEmitter {
   holdForIdle (period) {
     if (period.held) return
     period.held = true
-    this.notificationScheduler?.suspend()
     if (this._isFinishingBreak && !this.scheduler.waitingForStart) return
     this.scheduler.suspend()
     period.pausedScheduler = this.scheduler
@@ -202,7 +194,7 @@ class BreaksPlanner extends EventEmitter {
       const type = this._scheduledBreakType
       const remaining = period.completed ? this.timeToNextBreak : Math.max(0, this.breakDueAt - Date.now())
       this.scheduler.cancel()
-      this._scheduleBreak(type, remaining, false)
+      this._scheduleBreak(type, remaining)
       this.scheduler.plan()
     }
     this.emit('idleRecoveryFinished', { idleTime })
@@ -219,7 +211,7 @@ class BreaksPlanner extends EventEmitter {
     const full = this.settings.get('break') && this.settings.get('extendedBreak') && idleTime >= long
     const qualifies = idleTime >= short || full
     const overlaps = period.due !== null && period.from <= period.due && returnedAt >= period.due
-    const withinNotice = period.due !== null && Math.abs(returnedAt - period.due) <= noticeLead
+    const withinNotice = period.due !== null && Math.abs(returnedAt - period.due) <= noticeLead[period.type]
     const fulfills = !period.completed && larger(period.type) && (overlaps || withinNotice) &&
       idleTime >= this.settings.get(period.type + 'Duration')
     // An absence that starts during a running larger break and lasts at least as
@@ -284,18 +276,15 @@ class BreaksPlanner extends EventEmitter {
     return this.postponesNumber < this.settings.get('largerBreakPostponeLimit')
   }
 
-  startLargerBreak () {
-    if (this.isPaused || this._isFinishingBreak || !this.scheduler?.reference || this.idlePeriod?.held) return
-    const next = this.largerBreaks(1)[0]
-    if (!next) return
-    this.waitingForActivity = false
-    this.idlePeriod = null
-    this.scheduler.cancel()
-    this.breakNumber = this.settings.get('breakInterval') + 1
-    this.longBreakNumber = next.ordinal
-    this._scheduleBreak(next.type, 0)
-    this.scheduler.plan()
-    this.emit('scheduleChanged')
+  startNextBreak () {
+    const schedule = this.scheduler
+    if (!schedule?.reference || !schedule.scheduled || this.isPaused || this.idlePeriod?.held || this.waitingForActivity) return
+    schedule.scheduled = false
+    schedule.pending = false
+    clearTimeout(schedule.timer)
+    schedule.timer = null
+    this.emit('launchBreak', this.breakDueAt)
+    this.emit(schedule.reference, true)
   }
 
   waitForBreakStart (type) {
@@ -319,8 +308,6 @@ class BreaksPlanner extends EventEmitter {
 
   resetIdleScheduleWhileWaiting () {
     this.scheduler?.cancel()
-    this.notificationScheduler?.cancel()
-    this.notificationScheduler = null
     this.idlePeriod = null
     this.breakNumber = 0
     this.longBreakNumber = 0
@@ -331,7 +318,6 @@ class BreaksPlanner extends EventEmitter {
     this.nextBreak()
     this.waitingForActivity = true
     this.scheduler?.suspend()
-    this.notificationScheduler?.suspend()
   }
 
   resumeOnActivity () {
@@ -339,7 +325,7 @@ class BreaksPlanner extends EventEmitter {
     this.waitingForActivity = false
     this.fullIdleResetDone = false
     if (this.scheduler?.suspendedTimeLeft !== null && typeof this.scheduler?.func === 'function') this.scheduler.plan()
-    if (this.notificationScheduler?.suspendedTimeLeft !== null && typeof this.notificationScheduler?.func === 'function') this.notificationScheduler.plan()
+    this.breakDueAt = Date.now() + this.timeToNextBreak
     this.emit('scheduleChanged')
     this.emit('updateToolTip')
   }
@@ -363,6 +349,7 @@ class BreaksPlanner extends EventEmitter {
     this.postponedReminder = false
     this.postponesNumber = 0
     if (this.scheduler) this.scheduler.cancel()
+    this.emit('closeNotice')
     const shouldBreak = this.settings.get('break')
     const shouldMicrobreak = this.settings.get('microbreak')
     const shouldExtendedBreak = this.settings.get('extendedBreak')
@@ -400,21 +387,11 @@ class BreaksPlanner extends EventEmitter {
       this.waitingForActivity = true
       this.lastObservedIdle = idle
       this.scheduler.suspend()
-      this.notificationScheduler?.suspend()
     } else if (period && (period.held || period.completed || idle >= this.naturalBreaksManager.minimumIdle)) {
       period.held = false
       this.holdForIdle(period)
     }
     this.emit('scheduleChanged')
-  }
-
-  nextBreakAfterNotification () {
-    const scheduledBreakType = this._scheduledBreakType
-    this.scheduler.cancel()
-    const breakNotificationInterval = this.settings.get(`${scheduledBreakType}NotificationInterval`)
-    const eventName = `start${scheduledBreakType.charAt(0).toUpperCase() + scheduledBreakType.slice(1)}`
-    this.scheduler = new Scheduler(() => this.emit(eventName), breakNotificationInterval, eventName)
-    this.scheduler.plan()
   }
 
   postponeCurrentBreak () {
@@ -438,8 +415,6 @@ class BreaksPlanner extends EventEmitter {
     this.waitingForActivity = false
     this.postponesNumber = 0
     this.idlePeriod = null
-    this.notificationScheduler?.cancel()
-    this.notificationScheduler = null
     this.postponedReminder = false
     this.reminderLead = this.preparationLead('microbreak', Infinity)
     this.breakDueAt = Date.now() + delay + this.reminderLead
@@ -463,8 +438,6 @@ class BreaksPlanner extends EventEmitter {
     const next = this.largerBreaks(1)[0]
     const pastCurrent = this._isFinishingBreak && larger(this._scheduledBreakType)
     this.idlePeriod = null
-    this.notificationScheduler?.cancel()
-    this.notificationScheduler = null
     this.postponedReminder = false
     this.reminderLead = this.preparationLead('break', Infinity)
     this.breakDueAt = Date.now() + delay + this.reminderLead
@@ -485,8 +458,6 @@ class BreaksPlanner extends EventEmitter {
     this.waitingForActivity = false
     this.postponesNumber = 0
     this.idlePeriod = null
-    this.notificationScheduler?.cancel()
-    this.notificationScheduler = null
     this.postponedReminder = false
     this.reminderLead = this.preparationLead('extendedBreak', Infinity)
     this.breakDueAt = Date.now() + delay + this.reminderLead
@@ -503,8 +474,7 @@ class BreaksPlanner extends EventEmitter {
   }
 
   clear () {
-    this.notificationScheduler?.cancel()
-    this.notificationScheduler = null
+    this.emit('closeNotice')
     this.breakDueAt = null
     this.reminderLead = 0
     this.postponedReminder = false
@@ -547,7 +517,6 @@ class BreaksPlanner extends EventEmitter {
 
   correctScheduler () {
     if (this.scheduler) this.scheduler.correct()
-    this.notificationScheduler?.correct()
   }
 
   reset () {
@@ -557,13 +526,13 @@ class BreaksPlanner extends EventEmitter {
 
   get _scheduledBreakType () {
     const reference = this.scheduler?.reference
-    if (reference === 'startExtendedBreak' || reference === 'startExtendedBreakNotification' || reference === 'finishExtendedBreak') {
+    if (reference === 'startExtendedBreak' || reference === 'finishExtendedBreak') {
       return 'extendedBreak'
     }
-    if (reference === 'startBreak' || reference === 'startBreakNotification' || reference === 'finishBreak') {
+    if (reference === 'startBreak' || reference === 'finishBreak') {
       return 'break'
     }
-    if (reference === 'startMicrobreak' || reference === 'startMicrobreakNotification' || reference === 'finishMicrobreak') {
+    if (reference === 'startMicrobreak' || reference === 'finishMicrobreak') {
       return 'microbreak'
     }
     const shouldBreak = this.settings.get('break')
@@ -604,22 +573,7 @@ class BreaksPlanner extends EventEmitter {
   get timeToNextBreak () {
     if (!this.scheduler) return null
     if (this.scheduler.reference === 'startMicrobreak' || this.scheduler.reference === 'startBreak' || this.scheduler.reference === 'startExtendedBreak') {
-      return this.scheduler.timeLeft + this.reminderLead
-    }
-    if (this.scheduler.reference === 'startExtendedBreakNotification') {
-      return this.scheduler.timeLeft + (this.settings.get('extendedBreakNotification')
-        ? this.settings.get('extendedBreakNotificationInterval')
-        : 0)
-    }
-    if (this.scheduler.reference === 'startBreakNotification') {
-      return this.scheduler.timeLeft + (this.settings.get('breakNotification')
-        ? this.settings.get('breakNotificationInterval')
-        : 0)
-    }
-    if (this.scheduler.reference === 'startMicrobreakNotification') {
-      return this.scheduler.timeLeft + (this.settings.get('microbreakNotification')
-        ? this.settings.get('microbreakNotificationInterval')
-        : 0)
+      return this.scheduler.pending ? Math.max(0, this.breakDueAt - Date.now()) : this.scheduler.timeLeft + this.reminderLead
     }
     return null
   }
@@ -630,18 +584,6 @@ class BreaksPlanner extends EventEmitter {
 
     if (reference === 'startMicrobreak' || reference === 'startBreak' || reference === 'startExtendedBreak') {
       return delay + this.reminderLead
-    }
-
-    if (reference === 'startExtendedBreakNotification') {
-      return delay + this.settings.get('extendedBreakNotificationInterval')
-    }
-
-    if (reference === 'startBreakNotification') {
-      return delay + this.settings.get('breakNotificationInterval')
-    }
-
-    if (reference === 'startMicrobreakNotification') {
-      return delay + this.settings.get('microbreakNotificationInterval')
     }
 
     return null
@@ -657,35 +599,17 @@ class BreaksPlanner extends EventEmitter {
     return Number.isFinite(lead) ? Math.max(0, Math.min(lead, interval)) : 0
   }
 
-  _scheduleBreak (type, interval, notify = true) {
-    this.notificationScheduler?.cancel()
-    this.notificationScheduler = null
-    const eventBase = type.charAt(0).toUpperCase() + type.slice(1)
-    const notification = this.settings.get(`${type}Notification`)
-    const notificationInterval = larger(type) ? noticeLead : this.settings.get(`${type}NotificationInterval`)
-    this.reminderLead = this.preparationLead(type, interval)
-    if (larger(type) || !this.postponedReminder) this.breakDueAt = Date.now() + interval
-    if (larger(type) || this.settings.get('manualBreakStart') || this.postponedReminder) {
-      this.scheduler = new Scheduler(() => {
-        const idle = this.naturalBreaksManager.idleTime
-        if (larger(type) && idle > 0 && idle >= Math.min(noticeLead, this.naturalBreaksManager.thresholds.short)) {
-          const period = this.captureIdle(idle)
-          if (period) {
-            this.holdForIdle(period)
-            return
-          }
-        }
-        this.emit(`start${eventBase}`)
-      }, interval - this.reminderLead, `start${eventBase}`)
-      if (notify && notification && (!larger(type) || !this.postponedReminder) && interval >= notificationInterval && notificationInterval > 0) {
-        this.notificationScheduler = new Scheduler(() => this.emit(`start${eventBase}Notification`, false), interval - notificationInterval, `notify${eventBase}`)
-        this.notificationScheduler.plan()
-      }
-    } else if (notify && notification && interval > notificationInterval) {
-      this.scheduler = new Scheduler(() => this.emit(`start${eventBase}Notification`), interval - notificationInterval, `start${eventBase}Notification`)
-    } else {
-      this.scheduler = new Scheduler(() => this.emit(`start${eventBase}`), interval, `start${eventBase}`)
-    }
+  _scheduleBreak (type, interval) {
+    const event = 'start' + type.charAt(0).toUpperCase() + type.slice(1)
+    this.reminderLead = Math.min(interval, noticeLead[type])
+    this.breakDueAt = Date.now() + interval
+    const schedule = new Scheduler(() => {
+      schedule.timer = null
+      schedule.pending = true
+      this.emit('pendingBreak', type)
+    }, interval - this.reminderLead, event)
+    schedule.scheduled = true
+    this.scheduler = schedule
   }
 
   _scheduledLongBreakType (shouldExtendedBreak) {

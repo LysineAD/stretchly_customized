@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import BreakStatistics from '../app/utils/breakStatistics.js'
 import BreaksPlanner from '../app/breaksPlanner.js'
 import BreakStartController from '../app/utils/breakStartController.js'
 import defaultSettings from '../app/utils/defaultSettings.js'
@@ -54,43 +55,55 @@ describe('break reminders and auto-start', () => {
     return { values, prefix, delay, planner, controller, show, start, windows }
   }
 
-  it('keeps early preparation for Mini breaks', () => {
-    const f = setup('mini')
-    const due = f.planner.breakDueAt
-    vi.advanceTimersByTime(1200000 - f.delay)
-    expect(f.show).toHaveBeenCalledOnce()
-    f.controller.arm()
-    expect(f.controller.session.deadline).toBe(due)
-    vi.advanceTimersByTime(f.delay)
-    expect(f.start).toHaveBeenCalledOnce()
-  })
-
-  it.each(['long', 'extended'])('warns 60 seconds before a %s break and starts 20 seconds after its window opens', type => {
+  it.each([['mini', 20000], ['long', 60000], ['extended', 120000]])('offers one %s bubble and waits indefinitely', (type, lead) => {
     const f = setup(type, true)
     const notify = vi.fn()
-    f.planner.on(type === 'long' ? 'startBreakNotification' : 'startExtendedBreakNotification', notify)
-    vi.advanceTimersByTime(1140000)
-    expect(notify).toHaveBeenCalledOnce()
-    vi.advanceTimersByTime(59999)
+    const stats = new BreakStatistics({ debtRate: () => 0.1 })
+    f.planner.on('pendingBreak', notify)
+    f.planner.on('launchBreak', due => stats.chargeLateStart(due))
+    vi.advanceTimersByTime(1200000 - lead - 1)
+    expect(notify).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(1)
+    expect(notify).toHaveBeenCalledExactlyOnceWith(f.prefix)
+    expect(vi.getTimerCount()).toBe(0)
+    f.planner.correctScheduler()
+    vi.advanceTimersByTime(lead + 7200000)
     expect(f.show).not.toHaveBeenCalled()
-    vi.advanceTimersByTime(1)
-    expect(f.show).toHaveBeenCalledOnce()
-    f.controller.arm()
-    vi.advanceTimersByTime(19999)
-    expect(f.start).not.toHaveBeenCalled()
-    vi.advanceTimersByTime(1)
-    expect(f.start).toHaveBeenCalledOnce()
+    expect(stats.debt.amount).toBe(0)
+    f.planner.startNextBreak()
+    f.planner.startNextBreak()
+    expect(stats.debt.amount).toBe(720000)
+    expect(stats.session.work).toBe(1200000)
+    expect(f.show).toHaveBeenCalledExactlyOnceWith(true)
+  })
+
+  it('charges only lateness after a debt reset and excludes previously charged work', () => {
+    const stats = new BreakStatistics({ debtRate: () => 0.1 })
+    const due = Date.now()
+    vi.advanceTimersByTime(10000)
+    stats.clearTimeDebt()
+    vi.advanceTimersByTime(5000)
+    stats.chargeLateStart(due)
+    expect(stats.debt.amount).toBe(500)
+    stats.session.postpone()
+    vi.advanceTimersByTime(5000)
+    stats.chargeLateStart(due)
+    stats.advance()
+    expect(stats.debt.amount).toBe(1000)
   })
 
   it.each([['long', [2, 4, 6]], ['extended', [4, 6, 8]]])('increments %s postponements and stops at the configured cap', (type, delays) => {
     const f = setup(type)
     vi.advanceTimersByTime(1200000)
+    f.planner.startNextBreak()
     for (const minutes of delays) {
       f.controller.arm()
       f.controller.clear()
       f.planner.postponeCurrentBreak()
       expect(f.planner.timeToNextBreak).toBe(minutes * 60000)
       vi.advanceTimersByTime(minutes * 60000)
+      expect(f.planner.scheduler.pending).toBe(true)
+      f.planner.startNextBreak()
     }
     expect(f.planner.canPostponeLargerBreak).toBe(false)
     expect(f.planner.postponeCurrentBreak()).toBe(false)
@@ -99,15 +112,12 @@ describe('break reminders and auto-start', () => {
     expect(f.start).toHaveBeenCalledOnce()
   })
 
-  it('starts the upcoming Extended break early, even if a Mini reminder is next', () => {
+  it('starts the next Mini early without jumping to Extended', () => {
     const f = setup('mini')
     f.planner.longBreakNumber = 2
-    const show = vi.fn()
-    f.planner.on('startExtendedBreak', show)
-    f.planner.startLargerBreak()
-    vi.advanceTimersByTime(0)
-    expect(show).toHaveBeenCalledOnce()
-    expect(f.planner.longBreakNumber).toBe(3)
+    f.planner.startNextBreak()
+    expect(f.show).toHaveBeenCalledOnce()
+    expect(f.planner.longBreakNumber).toBe(2)
   })
 
   it.each([[2, 1], [3, 2]])('keeps the larger-break cycle when the tray starts %i-cycle breaks early', (interval, normalCount) => {
@@ -160,6 +170,7 @@ describe('break reminders and auto-start', () => {
   it('holds an already visible countdown while checking AFK', () => {
     const f = setup('long')
     vi.advanceTimersByTime(1200000)
+    f.planner.startNextBreak()
     f.controller.arm()
     vi.advanceTimersByTime(5000)
     f.controller.pause()

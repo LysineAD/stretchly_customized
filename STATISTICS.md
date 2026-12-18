@@ -15,6 +15,8 @@ Only seven local calendar dates are retained in `stretchly-statistics.json` besi
 
 Storage remains bounded and local. Changes are combined into a five-second save, with a five-minute checkpoint and normal-Quit flush. The backup contains the same current seven-day summary; abrupt termination may lose the newest unsaved changes. Break-window figures refresh at most once per second, sharing the main-process snapshot across monitors.
 
+Starting a scheduled break charges active work past its due time once at the same rate as a postponement. Early starts cost nothing. A debt reset excludes earlier work. Larger-break postponements already charge active delay and are never charged again on launch.
+
 Postponed active work earns debt at the configured cycle's larger-break average. Skipping a Long or Extended break adds its earned base portion, less base time actually taken. Reset adds the combined-rate obligation for active work since the last completed larger break, less any current base rest. Earlier completed breaks are not carried forward as credit.
 
 Debt is allocated to the next three larger breaks in proportion to their configured base durations. The returning postponed break is included. Each break receives at most six additional minutes; unpaid or unallocated debt carries forward. Only actual time spent beyond a break's base pays its assigned share. Positive debt from the previous model and daily statistics are retained on migration; its negative balance is not carried over.

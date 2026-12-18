@@ -29,7 +29,7 @@ describe('customized usability regressions', () => {
     const document = new JSDOM(readFileSync(new URL('../app/preferences.html', import.meta.url), 'utf8')).window.document
     const identifiers = ['enableMiniBreaks', 'enableLongBreaks', 'enableExtendedBreaks']
     for (const type of ['mini', 'long', 'extended']) {
-      identifiers.push(type + 'BreakFor', type + 'BreakEvery', 'showNotificationBefore' + type[0].toUpperCase() + type.slice(1) + 'Break')
+      identifiers.push(type + 'BreakFor', type + 'BreakEvery')
     }
     identifiers.push('enablePostponeMini', 'enablePostponeLong', 'enablePostponeExtended', 'enableStrictMini', 'enableStrictLong', 'enableStrictExtended')
     for (const id of identifiers) expect(document.querySelectorAll('#' + id)).toHaveLength(1)

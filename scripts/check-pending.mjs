@@ -1,0 +1,104 @@
+import { pressShortcut } from './press-shortcut.mjs'
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { resolve, join } from 'node:path'
+import { createServer } from 'node:net'
+
+const folder = resolve(process.argv[2] || 'dist/win-unpacked')
+const shortcut = process.argv.includes('--shortcut')
+const type = process.argv[3] || 'Mini'
+assert.ok(['Mini', 'Long', 'Extended'].includes(type))
+const output = resolve('.scratch/pending-check', type)
+const data = join(output, 'Data')
+mkdirSync(data, { recursive: true })
+writeFileSync(join(data, 'stretchly-statistics.json'), JSON.stringify({ version: 2, days: {} }))
+writeFileSync(join(data, 'config.json'), JSON.stringify({ isFirstRun: false, startLargerBreakShortcut: shortcut ? 'Ctrl+Alt+F24' : '', naturalBreaks: false, monitorDnd: false, allScreens: false, compactBreaks: true, silentNotifications: true, microbreakInterval: 1500, microbreak: type === 'Mini', breakInterval: 1, extendedBreakInterval: type === 'Extended' ? 1 : 3, checkNewVersion: false, notifyNewVersion: false }))
+const server = createServer()
+await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+const port = server.address().port
+await new Promise(resolve => server.close(resolve))
+const source = process.argv[2] === 'source'
+const executable = source ? resolve('node_modules/electron/dist/electron.exe') : join(folder, 'Stretchly Customized.exe')
+const child = spawn(executable, [...(source ? ['.'] : []), '--remote-debugging-port=' + port], {
+  windowsHide: true,
+  env: { ...process.env, PORTABLE_EXECUTABLE_DIR: output },
+  stdio: 'ignore'
+})
+const sleep = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds))
+let socket
+try {
+  let target
+  for (let attempt = 0; attempt < 60; attempt++) {
+    await sleep(250)
+    try {
+      const targets = await (await fetch('http://127.0.0.1:' + port + '/json')).json()
+      target = targets.find(target => target.title === type + ' break')
+      if (target) break
+    } catch {}
+  }
+  assert.ok(target, 'Pending bubble should start in the isolated profile')
+  let nextId = 0
+  const pending = new Map()
+  const connect = async () => {
+    socket = new globalThis.WebSocket(target.webSocketDebuggerUrl)
+    await new Promise((resolve, reject) => { socket.addEventListener('open', resolve); socket.addEventListener('error', reject) })
+    socket.addEventListener('message', event => {
+      const message = JSON.parse(event.data)
+      const request = pending.get(message.id)
+      if (!request) return
+      pending.delete(message.id)
+      if (message.error) request.reject(new Error(message.error.message))
+      else request.resolve(message.result)
+    })
+  }
+  await connect()
+  const send = (method, params = {}) => new Promise((resolve, reject) => {
+    const id = ++nextId
+    pending.set(id, { resolve, reject })
+    socket.send(JSON.stringify({ id, method, params }))
+  })
+  const evaluate = async expression => {
+    const result = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })
+    if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description || result.exceptionDetails.text)
+    return result.result.value
+  }
+  const targets = async () => (await fetch('http://127.0.0.1:' + port + '/json')).json()
+  const isBreak = tab => /\/(microbreak|break)\.html/.test(tab.url)
+  await sleep(3400)
+  const before = await targets()
+  assert.equal(before.some(isBreak), false)
+  assert.ok(before.some(tab => tab.id === target.id))
+  const shot = await send('Page.captureScreenshot', { format: 'png' })
+  writeFileSync(join(output, 'bubble.png'), Buffer.from(shot.data, 'base64'))
+  if (shortcut) {
+    await pressShortcut()
+  } else {
+    for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) {
+      await send('Input.dispatchMouseEvent', { type, x: 24, y: 22, button: 'left', clickCount: 1 })
+    }
+  }
+  socket.close()
+  for (let i = 0; i < 50; i++) {
+    await sleep(100)
+    const tabs = await targets()
+    target = tabs.find(isBreak)
+    if (target) break
+  }
+  assert.ok(target, 'Click should open the break')
+  assert.equal(target.url.endsWith('/microbreak.html'), type === 'Mini')
+  await connect()
+  for (let i = 0; i < 30; i++) {
+    if (await evaluate('document.querySelector("#start")?.classList.contains("hidden")')) break
+    await sleep(100)
+  }
+  assert.ok(await evaluate('document.querySelector("#start")?.classList.contains("hidden")'))
+  const current = await evaluate('window.breaks.statistics().then(s => s.current)')
+  assert.equal(current.kind, type + ' break')
+  assert.ok(current.debtTotal > 0)
+  if (type !== 'Mini') assert.ok(current.debtPayment > 0)
+  console.log(type, shortcut ? 'shortcut' : 'click', 'passed pending, countdown and late debt checks')
+} finally {
+  socket?.close()
+  child.kill()
+}
