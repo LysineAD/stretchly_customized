@@ -857,12 +857,13 @@ function closeBreakNotice () {
 
 function showBreakNotice (type) {
   closeBreakNotice()
-  const { x, y } = screen.getPrimaryDisplay().workArea
+  const { x, y, width } = screen.getPrimaryDisplay().workArea
+  const bubble = { x: x + 12, y: y + 12, width: 54, height: 46 }
+  const saved = settings.get('bubbleSweepDuration')
+  const duration = Number.isInteger(saved) && saved >= 0 && saved <= 3000 ? saved : defaultSettings.bubbleSweepDuration
   const notice = new BrowserWindow({
-    width: 54,
-    height: 46,
-    x: x + 12,
-    y: y + 12,
+    ...bubble,
+    width: duration ? Math.max(bubble.width, width - 24) : bubble.width,
     show: false,
     frame: false,
     transparent: true,
@@ -876,29 +877,27 @@ function showBreakNotice (type) {
   notice.once('closed', () => {
     if (breakNotice === notice) breakNotice = null
   })
-  notice.once('ready-to-show', () => {
-    if (breakNotice === notice) notice.showInactive()
+  let sweeping = duration > 0
+  if (sweeping) notice.setIgnoreMouseEvents(true, { forward: true })
+  notice.webContents.once('did-finish-load', () => {
+    if (breakNotice !== notice) return
+    notice.showInactive()
+    if (sweeping) notice.webContents.send('sweep')
   })
-  notice.webContents.ipc.on('start-pending-break', () => {
+  const ipc = notice.webContents.ipc
+  ipc.on('sweep-hover', (_, over) => {
+    if (sweeping && breakNotice === notice) notice.setIgnoreMouseEvents(!over, { forward: true })
+  })
+  ipc.once('sweep-finished', () => {
+    if (breakNotice !== notice) return
+    sweeping = false
+    notice.setBounds(bubble)
+    notice.setIgnoreMouseEvents(false)
+  })
+  ipc.on('start-pending-break', () => {
     if (breakNotice === notice) startNextBreak()
   })
-  const [label, color, bars] = {
-    microbreak: ['Mini', '#76e6cc', 1],
-    break: ['Long', '#89caff', 2],
-    extendedBreak: ['Extended', '#ffc877', 3]
-  }[type]
-  const html = `<!doctype html><meta charset="utf-8"><title>${label} break</title>
-    <style>
-      body{margin:0}
-      button{cursor:pointer;width:100%;display:grid;place-content:center;justify-items:center;gap:4px;height:46px;
-        background:#16232e;border:2px solid ${color};border-radius:16px;
-        color:white;text-decoration:none;font:600 11px system-ui}
-      button:hover{background:#30465a}
-      span{display:flex;gap:3px}i{width:8px;height:5px;border-radius:3px;background:${color}}
-    </style>
-    <button title="Start ${label} break">
-      <span>${'<i></i>'.repeat(bars)}</span>${label === 'Extended' ? 'Ext' : label}</button>`
-  notice.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html)).catch(error => {
+  notice.loadFile(join(__dirname, 'pending.html'), { query: { type, duration: String(duration) } }).catch(error => {
     if (!notice.isDestroyed()) log.warn('Stretchly: break notice could not be shown', error.message)
   })
 }
@@ -2023,6 +2022,10 @@ ipcMain.handle('save-larger-break-shortcut', (event, value) => {
 })
 
 ipcMain.on('save-setting', function (event, key, value) {
+  if (key === 'bubbleSweepDuration') {
+    if (Number.isInteger(value) && value >= 0 && value <= 3000) settings.set(key, value)
+    return
+  }
   if (key === 'largerBreakPostponeLimit') {
     if (Number.isInteger(value) && value >= 0 && value <= 99) settings.set(key, value)
     return

@@ -138,7 +138,9 @@ By default, there is a 20 second Mini break every 10 minutes and a 5 minute Long
 
 <img src="longbreak.png" height="340">
 
-One small bubble appears at the top left of the primary screen 20 seconds before Mini, 1 minute before Long or 2 minutes before Extended. Click it or use **Start next break** to begin immediately. The due time passes silently. Postponed breaks return the same way.
+A light sweeps from right to left in 0.6 seconds. Click the moving light or the bubble to start. Adjust **Bubble sweep duration** in Settings, or choose Off for a static bubble.
+
+One small bubble appears at the top left of the primary screen 20 seconds before Mini, 1 minute before Long or 2 minutes before Extended. The **Start next break** shortcut also works during the sweep. The due time passes silently. Postponed breaks return the same way.
 
 In this Customized build, Long postponements are 2, 4, 6 minutes and so on. Extended postponements are 4, 6, 8 minutes and so on. Set the maximum number per break in Settings. Mini postponement uses its existing preparation delay. Strict mode continues to hide on-window Skip and the tray retains its intentional Skip action.
 

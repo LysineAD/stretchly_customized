@@ -72,6 +72,8 @@
       "miniAutoStart": "Mini: preparation / Postpone",
       "longAutoStart": "Long: preparation / Postpone",
       "extendedAutoStart": "Extended: preparation / Postpone",
+      "bubbleSweepDuration": "Bubble sweep duration",
+      "sweepOff": "Off",
       "autoStartHelp": "Click the bubble or use Start next break. It appears 20 seconds before Mini, 1 minute before Long and 2 minutes before Extended.",
       "autoStartOff": "Wait for Start",
       "autoStartSeconds": "{{seconds}} seconds",

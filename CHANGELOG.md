@@ -6,6 +6,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased]
 
+- Add a clickable, adjustable 0.6-second light sweep before the pending break bubble settles.
+
 - One small bubble appears at the top left of the primary screen 20 seconds before Mini, 1 minute before Long or 2 minutes before Extended. Click it or use **Start next break** to begin immediately. The due time passes silently. Postponed breaks return the same way. Late work adds debt once when you start.
 
 - Add tray **Reset time debt** to clear outstanding debt and pending work charges without changing the schedule, settings or statistics. It remains available while paused; an already displayed or running break keeps its current duration, and later breaks lose the old surcharge.

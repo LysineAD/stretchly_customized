@@ -6,6 +6,9 @@ import { resolve, join } from 'node:path'
 import { createServer } from 'node:net'
 
 const folder = resolve(process.argv[2] || 'dist/win-unpacked')
+const moving = process.argv.includes('--moving')
+const sweep = moving || process.argv.includes('--sweep')
+const off = process.argv.includes('--off')
 const shortcut = process.argv.includes('--shortcut')
 const type = process.argv[3] || 'Mini'
 assert.ok(['Mini', 'Long', 'Extended'].includes(type))
@@ -13,7 +16,7 @@ const output = resolve('.scratch/pending-check', type)
 const data = join(output, 'Data')
 mkdirSync(data, { recursive: true })
 writeFileSync(join(data, 'stretchly-statistics.json'), JSON.stringify({ version: 2, days: {} }))
-writeFileSync(join(data, 'config.json'), JSON.stringify({ isFirstRun: false, startLargerBreakShortcut: shortcut ? 'Ctrl+Alt+F24' : '', naturalBreaks: false, monitorDnd: false, allScreens: false, compactBreaks: true, silentNotifications: true, microbreakInterval: 1500, microbreak: type === 'Mini', breakInterval: 1, extendedBreakInterval: type === 'Extended' ? 1 : 3, checkNewVersion: false, notifyNewVersion: false }))
+writeFileSync(join(data, 'config.json'), JSON.stringify({ isFirstRun: false, bubbleSweepDuration: sweep ? 2400 : off ? 0 : undefined, startLargerBreakShortcut: shortcut ? 'Ctrl+Alt+F24' : '', naturalBreaks: false, monitorDnd: false, allScreens: false, compactBreaks: true, silentNotifications: true, microbreakInterval: 1500, microbreak: type === 'Mini', breakInterval: 1, extendedBreakInterval: type === 'Extended' ? 1 : 3, checkNewVersion: false, notifyNewVersion: false }))
 const server = createServer()
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
 const port = server.address().port
@@ -65,17 +68,58 @@ try {
   }
   const targets = async () => (await fetch('http://127.0.0.1:' + port + '/json')).json()
   const isBreak = tab => /\/(microbreak|break)\.html/.test(tab.url)
+  const duration = sweep ? 2400 : off ? 0 : 600
+  assert.equal(await evaluate('Number(new URLSearchParams(location.search).get("duration"))'), duration)
+  let clickX = 24
+  if (sweep) {
+    const sample = () => evaluate(`(() => {
+      const button = document.querySelector('button')
+      const { x, y, height } = button.getBoundingClientRect()
+      return { x, y, height, width: innerWidth, duration: button.getAnimations()[0]?.effect.getTiming().duration }
+    })()`)
+    let first = await sample()
+    for (let i = 0; i < 20 && !first.duration; i++) {
+      await sleep(50)
+      first = await sample()
+    }
+    console.log('Sweep start', first)
+    assert.equal(first.duration, duration)
+    await sleep(500)
+    const middle = await sample()
+    assert.ok(first.x > middle.x && middle.x > 0)
+    assert.equal(middle.y, 0)
+    assert.equal(middle.height, 46)
+    if (moving) {
+      // Hold a real mid-sweep frame so the test can aim without racing the compositor.
+      await evaluate('document.getAnimations().forEach(animation => animation.pause())')
+      await sleep(100)
+      clickX = (await sample()).x + 24
+      assert.ok(clickX > 54)
+    }
+    const frame = await send('Page.captureScreenshot', { format: 'png' })
+    writeFileSync(join(output, 'sweep.png'), Buffer.from(frame.data, 'base64'))
+  }
   await sleep(3400)
+  if (!moving) {
+    const settled = await evaluate('[innerWidth, innerHeight, document.getAnimations().length, document.body.className]')
+    console.log('Settled window', settled)
+    // At 125% DPI Windows rounds the initial window to 56 × 48 and the resized one to 55 × 47.
+    assert.ok(settled[0] >= 54 && settled[0] <= 56 && settled[1] >= 46 && settled[1] <= 48)
+    assert.deepEqual(settled.slice(2), [0, ''])
+    assert.deepEqual(await evaluate('[document.querySelector("button").offsetWidth, document.querySelector("button").offsetHeight]'), [54, 46])
+  }
   const before = await targets()
   assert.equal(before.some(isBreak), false)
   assert.ok(before.some(tab => tab.id === target.id))
-  const shot = await send('Page.captureScreenshot', { format: 'png' })
-  writeFileSync(join(output, 'bubble.png'), Buffer.from(shot.data, 'base64'))
+  if (!moving) {
+    const shot = await send('Page.captureScreenshot', { format: 'png' })
+    writeFileSync(join(output, 'bubble.png'), Buffer.from(shot.data, 'base64'))
+  }
   if (shortcut) {
     await pressShortcut()
   } else {
-    for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) {
-      await send('Input.dispatchMouseEvent', { type, x: 24, y: 22, button: 'left', clickCount: 1 })
+    for (const type of ['mouseMoved', 'mousePressed']) {
+      await send('Input.dispatchMouseEvent', { type, x: clickX, y: 22, button: 'left', clickCount: 1 })
     }
   }
   socket.close()

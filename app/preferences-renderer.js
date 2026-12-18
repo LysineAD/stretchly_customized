@@ -339,6 +339,7 @@ window.onload = async (e) => {
   }
 
   async function formatRangeOutput (unit, value) {
+    if (unit === 'sweepSeconds') return Number(value) ? Number(value).toFixed(1) + ' s' : window.i18next.t('preferences.settings.sweepOff')
     if (unit === 'autoStartSeconds') return window.i18next.t(value === '0' || value === 0 ? 'preferences.settings.autoStartOff' : 'preferences.settings.autoStartSeconds', { seconds: value })
     if (unit === 'longBreaks') {
       return window.i18next.t('preferences.schedule.longBreakCount', { count: parseInt(value) })

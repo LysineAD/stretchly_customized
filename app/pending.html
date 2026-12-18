@@ -1,0 +1,44 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+  body { margin: 0; overflow: hidden; user-select: none }
+  .waiting { visibility: hidden }
+  button {
+    display: grid; place-content: center; justify-items: center; gap: 4px;
+    position: relative; width: 54px; height: 46px; cursor: pointer;
+    background: #16232e; color: white; font: 600 11px system-ui;
+    border: 2px solid var(--color); border-radius: 16px;
+  }
+  button:hover { background: #30465a }
+  span { display: flex; gap: 3px }
+  i { width: 8px; height: 5px; border-radius: 3px; background: var(--color) }
+  .sweeping button { animation: travel var(--duration) linear both }
+  .sweeping button::before, .sweeping button::after {
+    content: ''; position: absolute; pointer-events: none;
+    animation: shine var(--duration) linear both;
+  }
+  .sweeping button::before {
+    left: 24px; width: min(34vw, 720px); height: 42px; top: 0;
+    mask-image: linear-gradient(to right, black, transparent);
+    background:
+      radial-gradient(ellipse 100% 6% at left, white, var(--color) 42%, transparent 100%),
+      radial-gradient(ellipse 100% 24% at left, var(--color), transparent 96%),
+      radial-gradient(ellipse 62% 52% at left, var(--color), transparent);
+  }
+  .sweeping button::after {
+    inset: -2px; border-radius: inherit;
+    background: radial-gradient(ellipse at 28% 50%, white 4%, var(--color) 75%);
+    box-shadow: inset 2px 0 6px white;
+  }
+  @keyframes travel {
+    0% { transform: translateX(calc(100vw - 54px)); opacity: 0 }
+    5% { opacity: 1 }
+    72% { transform: translateX(calc(12vw - 6.48px)); animation-timing-function: ease-out }
+    88%, 100% { transform: translateX(0) }
+  }
+  @keyframes shine {
+    0%, 88% { opacity: 1 }
+    100% { opacity: 0 }
+  }
+</style>
+<body class="waiting"><button><span></span></button></body>

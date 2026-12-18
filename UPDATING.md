@@ -42,6 +42,9 @@ Use these project scripts from the source root. Place the package path before fl
 node scripts/check-packaged-start.mjs dist/win-unpacked
 node scripts/check-debt-reset.mjs dist/win-unpacked
 node scripts/check-pending.mjs dist/win-unpacked Mini --shortcut
+node scripts/check-pending.mjs dist/win-unpacked Long --sweep
+node scripts/check-pending.mjs dist/win-unpacked Mini --moving
+node scripts/check-pending.mjs dist/win-unpacked Extended --off
 foreach ($kind in "Mini","Long","Extended") { node scripts/check-pending.mjs dist/win-unpacked $kind }
 .\node_modules\.bin\electron.cmd scripts/check-break-display.mjs dist/win-unpacked/resources/app.asar
 .\node_modules\.bin\electron.cmd scripts/check-break-display.mjs dist/win-unpacked/resources/app.asar --manual-start

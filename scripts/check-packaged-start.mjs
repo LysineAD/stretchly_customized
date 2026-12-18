@@ -91,6 +91,8 @@ try {
   await sleep(200)
   assert.equal(await evaluate('window.settings.get("endBreakShortcut")'), 'Ctrl+Alt+F24')
   await evaluate('document.querySelector("#manualBreakStart").click()')
+  assert.equal(await evaluate('document.querySelector("#bubbleSweepDuration").value'), '0.6')
+  await evaluate('document.querySelector("#bubbleSweepDuration").value = 0.9; document.querySelector("#bubbleSweepDuration").dispatchEvent(new Event("change"))')
   await evaluate('document.querySelector("#miniAutoStart").value = 22; document.querySelector("#miniAutoStart").dispatchEvent(new Event("change"))')
   await evaluate('document.querySelector("#largerBreakPostponeLimit").value = 4; document.querySelector("#largerBreakPostponeLimit").dispatchEvent(new Event("change"))')
   await evaluate('document.querySelector("#startLargerBreakShortcut").value = "Ctrl+Alt+F23"; document.querySelector("#startLargerBreakShortcut").dispatchEvent(new Event("change"))')
@@ -106,12 +108,13 @@ try {
   assert.equal(after.breakClickThrough, true)
   assert.equal(after.manualBreakStart, true)
   assert.equal(after.endBreakShortcut, 'Ctrl+Alt+F24')
+  assert.equal(after.bubbleSweepDuration, 900)
   assert.equal(after.miniBreakAutoStartDelay, 22000)
   assert.equal(after.microbreakPostponeTime, 22000)
   assert.equal(after.largerBreakPostponeLimit, 4)
   assert.equal(after.startLargerBreakShortcut, 'Ctrl+Alt+F23')
   for (const key of Object.keys(before)) {
-    if (!['compactBreaks', 'fullscreen', 'breakClickThrough', 'manualBreakStart', 'endBreakShortcut', 'miniBreakAutoStartDelay', 'microbreakPostponeTime', 'largerBreakPostponeLimit', 'startLargerBreakShortcut'].includes(key)) assert.deepEqual(after[key], before[key], key)
+    if (!['compactBreaks', 'fullscreen', 'breakClickThrough', 'manualBreakStart', 'endBreakShortcut', 'bubbleSweepDuration', 'miniBreakAutoStartDelay', 'microbreakPostponeTime', 'largerBreakPostponeLimit', 'startLargerBreakShortcut'].includes(key)) assert.deepEqual(after[key], before[key], key)
   }
   await evaluate('document.querySelector("[data-section=schedule]").click(); document.body.scrollTop = document.body.scrollHeight')
   await sleep(200)

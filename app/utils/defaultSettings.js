@@ -45,6 +45,7 @@ export default {
   fullscreen: false,
   compactBreaks: false,
   manualBreakStart: false,
+  bubbleSweepDuration: 600,
   miniBreakAutoStartDelay: 20000,
   largerBreakPostponeLimit: 3,
   breakClickThrough: false,
