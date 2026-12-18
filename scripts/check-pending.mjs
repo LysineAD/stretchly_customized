@@ -115,6 +115,31 @@ try {
     const shot = await send('Page.captureScreenshot', { format: 'png' })
     writeFileSync(join(output, 'bubble.png'), Buffer.from(shot.data, 'base64'))
   }
+  if (process.argv.includes('--flash')) {
+    const sample = await evaluate(`new Promise((resolve, reject) => {
+      const button = document.querySelector('button')
+      const timeout = setTimeout(() => reject(new Error('No minute flash')), 65000)
+      button.addEventListener('animationstart', event => {
+        if (event.animationName !== 'flash') return
+        clearTimeout(timeout)
+        const at = performance.now()
+        setTimeout(() => {
+          const style = getComputedStyle(button)
+          resolve({ at, fill: style.backgroundColor, text: style.color, width: innerWidth, height: innerHeight })
+        }, 420)
+      })
+    })`)
+    console.log('Minute flash', sample)
+    assert.ok(sample.at >= 60000 && sample.at < 63000)
+    assert.equal(sample.text, 'rgb(16, 32, 44)')
+    assert.equal(sample.fill, { Mini: 'rgb(118, 230, 204)', Long: 'rgb(137, 202, 255)', Extended: 'rgb(255, 200, 119)' }[type])
+    assert.ok(sample.width <= 56 && sample.height <= 48)
+    const flash = await send('Page.captureScreenshot', { format: 'png' })
+    writeFileSync(join(output, 'flash.png'), Buffer.from(flash.data, 'base64'))
+    await sleep(1000)
+    assert.ok(await evaluate('!document.querySelector(".flash") && !document.getAnimations().length'))
+    assert.equal((await targets()).some(isBreak), false)
+  }
   if (shortcut) {
     await pressShortcut()
   } else {

@@ -6,6 +6,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased]
 
+- Flash the pending bubble once a minute without replaying the sweep or opening a break.
+
 - Add a clickable, adjustable 0.6-second light sweep before the pending break bubble settles.
 
 - One small bubble appears at the top left of the primary screen 20 seconds before Mini, 1 minute before Long or 2 minutes before Extended. Click it or use **Start next break** to begin immediately. The due time passes silently. Postponed breaks return the same way. Late work adds debt once when you start.

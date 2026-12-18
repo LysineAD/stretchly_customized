@@ -18,6 +18,13 @@ window.addEventListener('DOMContentLoaded', () => {
     if (event.button === 0) ipcRenderer.send('start-pending-break')
   })
 
+  // The notice owns the reminder. Closing it also stops the timer.
+  const reminder = setInterval(() => button.classList.add('flash'), 60000)
+  window.addEventListener('pagehide', () => clearInterval(reminder), { once: true })
+  button.addEventListener('animationend', event => {
+    if (event.animationName === 'flash') button.classList.remove('flash')
+  })
+
   const duration = Number(params.get('duration'))
   if (!duration) {
     document.body.className = ''

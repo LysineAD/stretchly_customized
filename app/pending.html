@@ -12,6 +12,12 @@
   button:hover { background: #30465a }
   span { display: flex; gap: 3px }
   i { width: 8px; height: 5px; border-radius: 3px; background: var(--color) }
+  button.flash { animation: flash 1.1s ease-out }
+  button.flash i { background: currentColor }
+  @keyframes flash {
+    10% { background-color: white; color: #10202c; border-color: white }
+    32%, 66% { background-color: var(--color); color: #10202c; border-color: white }
+  }
   .sweeping button { animation: travel var(--duration) linear both }
   .sweeping button::before, .sweeping button::after {
     content: ''; position: absolute; pointer-events: none;
