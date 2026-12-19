@@ -140,7 +140,7 @@ By default, there is a 20 second Mini break every 10 minutes and a 5 minute Long
 
 A light sweeps from right to left in 0.6 seconds. Click the moving light or the bubble to start. Adjust **Bubble sweep duration** in Settings, or choose Off to skip the sweep. While a break is pending, the bubble sends out waves every 0.3 seconds for two seconds once a minute. The last waves fade naturally.
 
-One small bubble appears at the top left of the primary screen 20 seconds before Mini, 1 minute before Long or 2 minutes before Extended. The **Start next break** shortcut also works during the sweep. The due time passes silently. Postponed breaks return the same way.
+A small bubble appears at the top left of every screen 20 seconds before Mini, 1 minute before Long or 2 minutes before Extended. The **Start next break** shortcut also works during the sweep. Starting from any screen clears all bubbles. The break itself still follows your display settings. The due time passes silently. Postponed breaks return the same way.
 
 In this Customized build, Long postponements are 2, 4, 6 minutes and so on. Extended postponements are 4, 6, 8 minutes and so on. Set the maximum number per break in Settings. Mini postponement uses its existing preparation delay. Strict mode continues to hide on-window Skip and the tray retains its intentional Skip action.
 

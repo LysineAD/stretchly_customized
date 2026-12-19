@@ -46,6 +46,15 @@ try {
   const connect = async () => {
     socket = new globalThis.WebSocket(target.webSocketDebuggerUrl)
     await new Promise((resolve, reject) => { socket.addEventListener('open', resolve); socket.addEventListener('error', reject) })
+    const connection = socket
+    connection.addEventListener('close', () => {
+      for (const [id, request] of pending) {
+        if (request.socket !== connection) continue
+        pending.delete(id)
+        if (request.press) request.resolve()
+        else request.reject(new Error('Test window closed during request'))
+      }
+    })
     socket.addEventListener('message', event => {
       const message = JSON.parse(event.data)
       const request = pending.get(message.id)
@@ -58,7 +67,7 @@ try {
   await connect()
   const send = (method, params = {}) => new Promise((resolve, reject) => {
     const id = ++nextId
-    pending.set(id, { resolve, reject })
+    pending.set(id, { resolve, reject, socket, press: params.type === 'mousePressed' })
     socket.send(JSON.stringify({ id, method, params }))
   })
   const evaluate = async expression => {
@@ -115,6 +124,29 @@ try {
   const before = await targets()
   assert.equal(before.some(isBreak), false)
   assert.ok(before.some(tab => tab.id === target.id))
+  const bubbles = before.filter(tab => tab.title === type + ' break')
+  if (process.platform === 'win32') {
+    const count = Number(execFileSync('powershell.exe', ['-NoProfile', '-Command', 'Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Screen]::AllScreens.Count'], { windowsHide: true }))
+    assert.equal(bubbles.length, count)
+    const original = target
+    const corners = new Set()
+    for (const bubble of bubbles) {
+      socket.close()
+      target = bubble
+      await connect()
+      const [x, y, left, top] = await evaluate('[screenX, screenY, screen.availLeft, screen.availTop]')
+      console.log('Bubble', x, y, 'on screen starting at', left, top)
+      assert.ok(Math.abs(x - left - 12) <= 2 && Math.abs(y - top - 12) <= 2)
+      corners.add([left, top].join(','))
+    }
+    assert.equal(corners.size, count)
+    if (target !== original) {
+      socket.close()
+      target = original
+      await connect()
+    }
+    console.log('Testing input at', await evaluate('[screenX, screenY]'))
+  }
   if (!moving) {
     const shot = await send('Page.captureScreenshot', { format: 'png' })
     writeFileSync(join(output, 'bubble.png'), Buffer.from(shot.data, 'base64'))
@@ -171,6 +203,9 @@ try {
     if (target) break
   }
   assert.ok(target, 'Click should open the break')
+  const after = await targets()
+  assert.equal(after.filter(isBreak).length, 1)
+  assert.ok(!after.some(tab => bubbles.some(bubble => bubble.id === tab.id)))
   assert.equal(target.url.endsWith('/microbreak.html'), type === 'Mini')
   await connect()
   for (let i = 0; i < 30; i++) {

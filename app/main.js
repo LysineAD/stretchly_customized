@@ -110,7 +110,8 @@ let trayUpdateIntervalObj = null
 const breakStartController = new BreakStartController()
 const breakActionShortcut = new BreakActionShortcut(globalShortcut)
 const largerBreakShortcut = new BreakActionShortcut(globalShortcut)
-let breakNotice = null
+const breakNotices = new Set()
+let pendingNoticeType = null
 let isQuitting = false
 let endBreakShortcutSupported
 
@@ -850,17 +851,37 @@ function checkVersion () {
 }
 
 function closeBreakNotice () {
-  const notice = breakNotice
-  breakNotice = null
-  if (notice && !notice.isDestroyed()) notice.close()
+  if (!pendingNoticeType) return
+  pendingNoticeType = null
+  screen.off('display-added', refreshBreakNotices)
+  screen.off('display-removed', refreshBreakNotices)
+  screen.off('display-metrics-changed', refreshBreakNotices)
+  const previous = [...breakNotices]
+  breakNotices.clear()
+  for (const notice of previous) {
+    if (!notice.isDestroyed()) notice.close()
+  }
 }
 
-function showBreakNotice (type) {
+function refreshBreakNotices () {
+  if (pendingNoticeType) showBreakNotice(pendingNoticeType, false)
+}
+
+function showBreakNotice (type, sweep = true) {
   closeBreakNotice()
-  const { x, y, width } = screen.getPrimaryDisplay().workArea
-  const bubble = { x: x + 12, y: y + 12, width: 54, height: 46 }
+  pendingNoticeType = type
+  screen.on('display-added', refreshBreakNotices)
+  screen.on('display-removed', refreshBreakNotices)
+  screen.on('display-metrics-changed', refreshBreakNotices)
   const saved = settings.get('bubbleSweepDuration')
   const duration = Number.isInteger(saved) && saved >= 0 && saved <= 3000 ? saved : defaultSettings.bubbleSweepDuration
+  for (const display of screen.getAllDisplays()) {
+    createBreakNotice(type, display.workArea, sweep ? duration : 0)
+  }
+}
+
+function createBreakNotice (type, { x, y, width }, duration) {
+  const bubble = { x: x + 12, y: y + 12, width: 54, height: 46 }
   const notice = new BrowserWindow({
     ...bubble,
     width: duration ? Math.max(bubble.width, width - 24) : bubble.width,
@@ -873,19 +894,19 @@ function showBreakNotice (type) {
     skipTaskbar: true,
     webPreferences: { sandbox: true, preload: join(__dirname, 'pending-preload.cjs') }
   })
-  breakNotice = notice
+  breakNotices.add(notice)
   const raiseNotice = () => {
-    if (breakNotice !== notice || notice.isDestroyed()) return
+    if (!breakNotices.has(notice) || notice.isDestroyed()) return
     notice.setAlwaysOnTop(true, 'screen-saver')
     notice.moveTop()
   }
   notice.once('closed', () => {
-    if (breakNotice === notice) breakNotice = null
+    breakNotices.delete(notice)
   })
   let sweeping = duration > 0
   if (sweeping) notice.setIgnoreMouseEvents(true, { forward: true })
   notice.webContents.once('did-finish-load', () => {
-    if (breakNotice !== notice) return
+    if (!breakNotices.has(notice)) return
     notice.showInactive()
     raiseNotice()
     if (sweeping) notice.webContents.send('sweep')
@@ -893,7 +914,7 @@ function showBreakNotice (type) {
   const ipc = notice.webContents.ipc
   let rippling = false
   ipc.on('corner-ripple', (_, active) => {
-    if (breakNotice !== notice || sweeping) return
+    if (!breakNotices.has(notice) || sweeping) return
     rippling = active
     notice.setBounds(active ? { ...bubble, width: 254, height: 250 } : bubble)
     raiseNotice()
@@ -903,17 +924,17 @@ function showBreakNotice (type) {
     notice.setIgnoreMouseEvents(active && !over, { forward: true })
   })
   ipc.on('notice-hover', (_, over) => {
-    if ((sweeping || rippling) && breakNotice === notice) notice.setIgnoreMouseEvents(!over, { forward: true })
+    if ((sweeping || rippling) && breakNotices.has(notice)) notice.setIgnoreMouseEvents(!over, { forward: true })
   })
   ipc.once('sweep-finished', () => {
-    if (breakNotice !== notice) return
+    if (!breakNotices.has(notice)) return
     sweeping = false
     notice.setBounds(bubble)
     raiseNotice()
     notice.setIgnoreMouseEvents(false)
   })
   ipc.on('start-pending-break', () => {
-    if (breakNotice === notice) startNextBreak()
+    if (breakNotices.has(notice)) startNextBreak()
   })
   notice.loadFile(join(__dirname, 'pending.html'), { query: { type, duration: String(duration) } }).catch(error => {
     if (!notice.isDestroyed()) log.warn('Stretchly: break notice could not be shown', error.message)

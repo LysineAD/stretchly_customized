@@ -6,6 +6,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased]
 
+- Show the pending break on every screen. Clicking any bubble starts one break and clears them all.
+
 - Double the corner ripple radius, let all seven waves fade fully and raise the bubble above ordinary fullscreen windows.
 
 - Strengthen the corner ripple with three overlapping arcs over two seconds.
