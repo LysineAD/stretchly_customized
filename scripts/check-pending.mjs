@@ -115,29 +115,31 @@ try {
     const shot = await send('Page.captureScreenshot', { format: 'png' })
     writeFileSync(join(output, 'bubble.png'), Buffer.from(shot.data, 'base64'))
   }
-  if (process.argv.includes('--flash')) {
+  if (process.argv.includes('--ripple')) {
     const sample = await evaluate(`new Promise((resolve, reject) => {
       const button = document.querySelector('button')
-      const timeout = setTimeout(() => reject(new Error('No minute flash')), 65000)
+      const timeout = setTimeout(() => reject(new Error('No minute ripple')), 65000)
       button.addEventListener('animationstart', event => {
-        if (event.animationName !== 'flash') return
+        if (event.animationName !== 'ripple') return
         clearTimeout(timeout)
         const at = performance.now()
         setTimeout(() => {
-          const style = getComputedStyle(button)
-          resolve({ at, fill: style.backgroundColor, text: style.color, width: innerWidth, height: innerHeight })
+          const style = getComputedStyle(button, '::before')
+          resolve({ at, opacity: Number(style.opacity), input: style.pointerEvents, fill: style.backgroundColor, button: button.offsetWidth, width: innerWidth, height: innerHeight })
         }, 420)
       })
     })`)
-    console.log('Minute flash', sample)
+    console.log('Minute ripple', sample)
     assert.ok(sample.at >= 60000 && sample.at < 63000)
-    assert.equal(sample.text, 'rgb(16, 32, 44)')
-    assert.equal(sample.fill, { Mini: 'rgb(118, 230, 204)', Long: 'rgb(137, 202, 255)', Extended: 'rgb(255, 200, 119)' }[type])
-    assert.ok(sample.width <= 56 && sample.height <= 48)
-    const flash = await send('Page.captureScreenshot', { format: 'png' })
-    writeFileSync(join(output, 'flash.png'), Buffer.from(flash.data, 'base64'))
+    assert.ok(sample.opacity > 0 && sample.opacity <= 0.5)
+    assert.equal(sample.input, 'none')
+    assert.equal(sample.fill, 'rgba(0, 0, 0, 0)')
+    assert.equal(sample.button, 54)
+    assert.ok(sample.width >= 146 && sample.width <= 148 && sample.height >= 142 && sample.height <= 144)
+    const ripple = await send('Page.captureScreenshot', { format: 'png' })
+    writeFileSync(join(output, 'ripple.png'), Buffer.from(ripple.data, 'base64'))
     await sleep(1000)
-    assert.ok(await evaluate('!document.querySelector(".flash") && !document.getAnimations().length'))
+    assert.ok(await evaluate('innerWidth <= 56 && innerHeight <= 48 && !document.querySelector(".ripple") && !document.getAnimations().length'))
     assert.equal((await targets()).some(isBreak), false)
   }
   if (shortcut) {

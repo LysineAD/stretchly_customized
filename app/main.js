@@ -885,8 +885,18 @@ function showBreakNotice (type) {
     if (sweeping) notice.webContents.send('sweep')
   })
   const ipc = notice.webContents.ipc
-  ipc.on('sweep-hover', (_, over) => {
-    if (sweeping && breakNotice === notice) notice.setIgnoreMouseEvents(!over, { forward: true })
+  let rippling = false
+  ipc.on('corner-ripple', (_, active) => {
+    if (breakNotice !== notice || sweeping) return
+    rippling = active
+    notice.setBounds(active ? { ...bubble, width: 146, height: 142 } : bubble)
+    const pointer = screen.getCursorScreenPoint()
+    const over = pointer.x >= bubble.x && pointer.x < bubble.x + bubble.width &&
+      pointer.y >= bubble.y && pointer.y < bubble.y + bubble.height
+    notice.setIgnoreMouseEvents(active && !over, { forward: true })
+  })
+  ipc.on('notice-hover', (_, over) => {
+    if ((sweeping || rippling) && breakNotice === notice) notice.setIgnoreMouseEvents(!over, { forward: true })
   })
   ipc.once('sweep-finished', () => {
     if (breakNotice !== notice) return

@@ -18,11 +18,26 @@ window.addEventListener('DOMContentLoaded', () => {
     if (event.button === 0) ipcRenderer.send('start-pending-break')
   })
 
-  // The notice owns the reminder. Closing it also stops the timer.
-  const reminder = setInterval(() => button.classList.add('flash'), 60000)
+  const hover = event => ipcRenderer.send('notice-hover', event.type === 'mouseenter')
+  const trackHover = () => {
+    button.addEventListener('mouseenter', hover)
+    button.addEventListener('mouseleave', hover)
+  }
+  const stopHover = () => {
+    button.removeEventListener('mouseenter', hover)
+    button.removeEventListener('mouseleave', hover)
+  }
+  const reminder = setInterval(() => {
+    trackHover()
+    ipcRenderer.send('corner-ripple', true)
+    button.classList.add('ripple')
+  }, 60000)
   window.addEventListener('pagehide', () => clearInterval(reminder), { once: true })
   button.addEventListener('animationend', event => {
-    if (event.animationName === 'flash') button.classList.remove('flash')
+    if (event.animationName !== 'ripple') return
+    button.classList.remove('ripple')
+    stopHover()
+    ipcRenderer.send('corner-ripple', false)
   })
 
   const duration = Number(params.get('duration'))
@@ -30,13 +45,10 @@ window.addEventListener('DOMContentLoaded', () => {
     document.body.className = ''
     return
   }
-  const hover = event => ipcRenderer.send('sweep-hover', event.type === 'mouseenter')
-  button.addEventListener('mouseenter', hover)
-  button.addEventListener('mouseleave', hover)
+  trackHover()
   button.addEventListener('animationend', event => {
     if (event.animationName !== 'travel') return
-    button.removeEventListener('mouseenter', hover)
-    button.removeEventListener('mouseleave', hover)
+    stopHover()
     document.body.className = ''
     ipcRenderer.send('sweep-finished')
   })

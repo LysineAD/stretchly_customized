@@ -6,6 +6,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased]
 
+- Replace the minute flash with a subtle corner ripple around the pending bubble.
+
 - Flash the pending bubble once a minute without replaying the sweep or opening a break.
 
 - Add a clickable, adjustable 0.6-second light sweep before the pending break bubble settles.
