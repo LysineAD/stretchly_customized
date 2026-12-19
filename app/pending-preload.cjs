@@ -27,14 +27,23 @@ window.addEventListener('DOMContentLoaded', () => {
     button.removeEventListener('mouseenter', hover)
     button.removeEventListener('mouseleave', hover)
   }
+  // Stagger the waves in CSS. Only the final fade closes the ripple area.
+  const emitFor = 2000
+  const spacing = 300
+  let lastArc
+  for (let delay = 0; delay < emitFor; delay += spacing) {
+    lastArc = document.createElement('b')
+    lastArc.className = 'arc'
+    lastArc.style.setProperty('--delay', delay + 'ms')
+    button.append(lastArc)
+  }
   const reminder = setInterval(() => {
     trackHover()
     ipcRenderer.send('corner-ripple', true)
     button.classList.add('ripple')
   }, 60000)
   window.addEventListener('pagehide', () => clearInterval(reminder), { once: true })
-  const arcs = button.querySelectorAll('.arc')
-  arcs[arcs.length - 1].addEventListener('animationend', event => {
+  lastArc.addEventListener('animationend', event => {
     if (event.animationName !== 'ripple') return
     button.classList.remove('ripple')
     stopHover()

@@ -6,6 +6,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased]
 
+- Double the corner ripple radius, let all seven waves fade fully and raise the bubble above ordinary fullscreen windows.
+
 - Strengthen the corner ripple with three overlapping arcs over two seconds.
 
 - Replace the minute flash with a subtle corner ripple around the pending bubble.

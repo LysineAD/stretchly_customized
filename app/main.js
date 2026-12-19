@@ -874,6 +874,11 @@ function showBreakNotice (type) {
     webPreferences: { sandbox: true, preload: join(__dirname, 'pending-preload.cjs') }
   })
   breakNotice = notice
+  const raiseNotice = () => {
+    if (breakNotice !== notice || notice.isDestroyed()) return
+    notice.setAlwaysOnTop(true, 'screen-saver')
+    notice.moveTop()
+  }
   notice.once('closed', () => {
     if (breakNotice === notice) breakNotice = null
   })
@@ -882,6 +887,7 @@ function showBreakNotice (type) {
   notice.webContents.once('did-finish-load', () => {
     if (breakNotice !== notice) return
     notice.showInactive()
+    raiseNotice()
     if (sweeping) notice.webContents.send('sweep')
   })
   const ipc = notice.webContents.ipc
@@ -889,7 +895,8 @@ function showBreakNotice (type) {
   ipc.on('corner-ripple', (_, active) => {
     if (breakNotice !== notice || sweeping) return
     rippling = active
-    notice.setBounds(active ? { ...bubble, width: 146, height: 142 } : bubble)
+    notice.setBounds(active ? { ...bubble, width: 254, height: 250 } : bubble)
+    raiseNotice()
     const pointer = screen.getCursorScreenPoint()
     const over = pointer.x >= bubble.x && pointer.x < bubble.x + bubble.width &&
       pointer.y >= bubble.y && pointer.y < bubble.y + bubble.height
@@ -902,6 +909,7 @@ function showBreakNotice (type) {
     if (breakNotice !== notice) return
     sweeping = false
     notice.setBounds(bubble)
+    raiseNotice()
     notice.setIgnoreMouseEvents(false)
   })
   ipc.on('start-pending-break', () => {

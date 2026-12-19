@@ -21,7 +21,9 @@ it.each(['microbreak', 'break', 'extendedBreak'])('ripples around %s once each m
       expect(button.classList.contains('ripple')).toBe(true)
       expect(ipcRenderer.send).toHaveBeenLastCalledWith('corner-ripple', true)
       const arcs = button.querySelectorAll('.arc')
-      expect(arcs).toHaveLength(3)
+      expect(Array.from(arcs, arc => arc.style.getPropertyValue('--delay'))).toEqual([
+        '0ms', '300ms', '600ms', '900ms', '1200ms', '1500ms', '1800ms'
+      ])
       for (const arc of arcs) {
         expect(button.classList.contains('ripple')).toBe(true)
         arc.dispatchEvent(Object.assign(new window.Event('animationend'), { animationName: 'ripple' }))

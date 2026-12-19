@@ -1,6 +1,6 @@
 import { pressShortcut } from './press-shortcut.mjs'
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
+import { spawn, execFileSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { resolve, join } from 'node:path'
 import { createServer } from 'node:net'
@@ -108,6 +108,10 @@ try {
     assert.deepEqual(settled.slice(2), [0, ''])
     assert.deepEqual(await evaluate('[document.querySelector("button").offsetWidth, document.querySelector("button").offsetHeight]'), [54, 46])
   }
+  if (process.argv.includes('--fullscreen')) {
+    const result = execFileSync('powershell.exe', ['-NoProfile', '-File', resolve('scripts/check-notice-order.ps1'), '-NoticeProcess', String(child.pid)], { windowsHide: true })
+    console.log(result.toString().trim())
+  }
   const before = await targets()
   assert.equal(before.some(isBreak), false)
   assert.ok(before.some(tab => tab.id === target.id))
@@ -132,15 +136,23 @@ try {
     })`)
     console.log('Minute ripple', sample)
     assert.ok(sample.at >= 60000 && sample.at < 63000)
-    assert.deepEqual(sample.ends.map(Math.round), [1400, 1700, 2000])
+    assert.deepEqual(sample.ends.map(Math.round), [1400, 1700, 2000, 2300, 2600, 2900, 3200])
     assert.ok(sample.opacity > 0.48 && sample.opacity <= 0.7)
     assert.equal(sample.input, 'none')
     assert.equal(sample.fill, 'rgba(0, 0, 0, 0)')
     assert.equal(sample.button, 54)
-    assert.ok(sample.width >= 146 && sample.width <= 148 && sample.height >= 142 && sample.height <= 144)
+    assert.ok(sample.width >= 254 && sample.width <= 256 && sample.height >= 250 && sample.height <= 252)
     const ripple = await send('Page.captureScreenshot', { format: 'png' })
     writeFileSync(join(output, 'ripple.png'), Buffer.from(ripple.data, 'base64'))
-    await sleep(1400)
+    const fade = await evaluate(`(async () => {
+      const arc = document.querySelector('.arc:last-child')
+      const animation = arc.getAnimations()[0]
+      const at = ms => new Promise(done => setTimeout(() => done(Number(getComputedStyle(arc).opacity)), Math.max(0, ms - animation.currentTime)))
+      return [await at(2200), await at(3000)]
+    })()`)
+    console.log('Final wave opacity after emission', fade)
+    assert.ok(fade[0] > fade[1] && fade[1] > 0)
+    await sleep(450)
     assert.ok(await evaluate('innerWidth <= 56 && innerHeight <= 48 && !document.querySelector(".ripple") && !document.getAnimations().length'))
     assert.equal((await targets()).some(isBreak), false)
   }

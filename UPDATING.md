@@ -41,7 +41,7 @@ Use these project scripts from the source root. Place the package path before fl
 ```powershell
 node scripts/check-packaged-start.mjs dist/win-unpacked
 node scripts/check-debt-reset.mjs dist/win-unpacked
-node scripts/check-pending.mjs dist/win-unpacked Long --ripple
+node scripts/check-pending.mjs dist/win-unpacked Long --ripple --fullscreen
 node scripts/check-pending.mjs dist/win-unpacked Mini --shortcut
 node scripts/check-pending.mjs dist/win-unpacked Long --sweep
 node scripts/check-pending.mjs dist/win-unpacked Mini --moving
