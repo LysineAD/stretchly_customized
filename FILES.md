@@ -5,5 +5,5 @@
 |---|---|---|---|---:|---:|---|
 | `.scratch/pending-check` | kept | Isolated pending bubble check | until next verification | 153 | 6779040 | 2026-12-19 |
 | `dist` | kept | Windows build | until next build | 219 | 467582964 | 2026-12-19 |
-| `.scratch/start-check` | kept | Packaged preferences check | until next verification | 243 | 2457263 | 2026-12-18 |
+| `.scratch/start-check` | kept | Packaged preferences check | until next verification | 243 | 2470262 | 2026-12-19 |
 <!-- /file-management -->
