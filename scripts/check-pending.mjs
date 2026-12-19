@@ -120,25 +120,27 @@ try {
       const button = document.querySelector('button')
       const timeout = setTimeout(() => reject(new Error('No minute ripple')), 65000)
       button.addEventListener('animationstart', event => {
-        if (event.animationName !== 'ripple') return
+        if (event.animationName !== 'ripple' || event.target !== button.querySelector('.arc')) return
         clearTimeout(timeout)
         const at = performance.now()
         setTimeout(() => {
-          const style = getComputedStyle(button, '::before')
-          resolve({ at, opacity: Number(style.opacity), input: style.pointerEvents, fill: style.backgroundColor, button: button.offsetWidth, width: innerWidth, height: innerHeight })
-        }, 420)
+          const style = getComputedStyle(event.target)
+          const ends = Array.from(button.querySelectorAll('.arc'), arc => arc.getAnimations()[0].effect.getComputedTiming().endTime)
+          resolve({ at, ends, opacity: Number(style.opacity), input: style.pointerEvents, fill: style.backgroundColor, button: button.offsetWidth, width: innerWidth, height: innerHeight })
+        }, 835)
       })
     })`)
     console.log('Minute ripple', sample)
     assert.ok(sample.at >= 60000 && sample.at < 63000)
-    assert.ok(sample.opacity > 0 && sample.opacity <= 0.5)
+    assert.deepEqual(sample.ends.map(Math.round), [1400, 1700, 2000])
+    assert.ok(sample.opacity > 0.48 && sample.opacity <= 0.7)
     assert.equal(sample.input, 'none')
     assert.equal(sample.fill, 'rgba(0, 0, 0, 0)')
     assert.equal(sample.button, 54)
     assert.ok(sample.width >= 146 && sample.width <= 148 && sample.height >= 142 && sample.height <= 144)
     const ripple = await send('Page.captureScreenshot', { format: 'png' })
     writeFileSync(join(output, 'ripple.png'), Buffer.from(ripple.data, 'base64'))
-    await sleep(1000)
+    await sleep(1400)
     assert.ok(await evaluate('innerWidth <= 56 && innerHeight <= 48 && !document.querySelector(".ripple") && !document.getAnimations().length'))
     assert.equal((await targets()).some(isBreak), false)
   }

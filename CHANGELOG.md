@@ -6,6 +6,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased]
 
+- Strengthen the corner ripple with three overlapping arcs over two seconds.
+
 - Replace the minute flash with a subtle corner ripple around the pending bubble.
 
 - Flash the pending bubble once a minute without replaying the sweep or opening a break.

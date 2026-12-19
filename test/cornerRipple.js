@@ -20,7 +20,12 @@ it.each(['microbreak', 'break', 'extendedBreak'])('ripples around %s once each m
       vi.advanceTimersByTime(1)
       expect(button.classList.contains('ripple')).toBe(true)
       expect(ipcRenderer.send).toHaveBeenLastCalledWith('corner-ripple', true)
-      button.dispatchEvent(Object.assign(new window.Event('animationend'), { animationName: 'ripple' }))
+      const arcs = button.querySelectorAll('.arc')
+      expect(arcs).toHaveLength(3)
+      for (const arc of arcs) {
+        expect(button.classList.contains('ripple')).toBe(true)
+        arc.dispatchEvent(Object.assign(new window.Event('animationend'), { animationName: 'ripple' }))
+      }
       expect(ipcRenderer.send).toHaveBeenLastCalledWith('corner-ripple', false)
     }
     window.dispatchEvent(new window.Event('pagehide'))

@@ -33,7 +33,8 @@ window.addEventListener('DOMContentLoaded', () => {
     button.classList.add('ripple')
   }, 60000)
   window.addEventListener('pagehide', () => clearInterval(reminder), { once: true })
-  button.addEventListener('animationend', event => {
+  const arcs = button.querySelectorAll('.arc')
+  arcs[arcs.length - 1].addEventListener('animationend', event => {
     if (event.animationName !== 'ripple') return
     button.classList.remove('ripple')
     stopHover()

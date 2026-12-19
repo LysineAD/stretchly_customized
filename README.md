@@ -138,7 +138,7 @@ By default, there is a 20 second Mini break every 10 minutes and a 5 minute Long
 
 <img src="longbreak.png" height="340">
 
-A light sweeps from right to left in 0.6 seconds. Click the moving light or the bubble to start. Adjust **Bubble sweep duration** in Settings, or choose Off to skip the sweep. While a break is pending, a small translucent ripple spreads from the bubble once a minute.
+A light sweeps from right to left in 0.6 seconds. Click the moving light or the bubble to start. Adjust **Bubble sweep duration** in Settings, or choose Off to skip the sweep. While a break is pending, three translucent arcs ripple out from the bubble over two seconds once a minute.
 
 One small bubble appears at the top left of the primary screen 20 seconds before Mini, 1 minute before Long or 2 minutes before Extended. The **Start next break** shortcut also works during the sweep. The due time passes silently. Postponed breaks return the same way.
 
