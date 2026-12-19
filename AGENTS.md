@@ -30,6 +30,13 @@ For technical stack and code style, see
 
 ## Customized app delivery
 
+The owner grants standing permission to quit, update and restart the installed
+Stretchly Customized app for every requested update. Proceed immediately after
+validation and publication. Never wait for the owner to quit it or reconfirm.
+Try a graceful quit first. If unavailable or unsuccessful after five seconds,
+terminate only processes verified to run from the installed executable.
+Restart the verified installation and confirm it stays running.
+
 For requested application changes, validate, commit and push the source, then
 publish the Windows build to `D:\Projects\Stretchly_Customized`, replacing the
 old application files while preserving the user's profile and settings. Follow
